@@ -20,20 +20,50 @@
       <p class="suave">Se activará en una fase posterior.</p>
     </div>
   </section>
+
   <section id="vista-ejercicios" class="vista">
     <h2>Ejercicios</h2>
-    <div class="tarjeta">
-      <p>Aquí podrás crear, buscar, editar y borrar ejercicios.</p>
-      <p class="suave">Se activará en la Fase 2.</p>
+    <button id="btn-nuevo" class="boton principal">+ Nuevo ejercicio</button>
+    <div class="filtros">
+      <input id="buscador" type="search" placeholder="Buscar ejercicio...">
+      <select id="filtro-grupo"><option value="">Todos los grupos</option></select>
     </div>
+    <div id="lista-ejercicios"></div>
   </section>
+
   <p class="version" id="estado-red"></p>
-  <p class="version">APP GYM v0.1 · Fase 1</p>
+  <p class="version">APP GYM v0.2 · Fase 2</p>
 </main>
+
 <nav class="navegacion">
   <button class="pestana activa" data-vista="vista-entrenamientos">Entrenamientos</button>
   <button class="pestana" data-vista="vista-ejercicios">Ejercicios</button>
 </nav>
+
+<!-- Formulario de ejercicio (ventana emergente) -->
+<div id="modal" class="modal oculto">
+  <form id="formulario" class="formulario">
+    <h3 id="titulo-form">Nuevo ejercicio</h3>
+    <label>Nombre
+      <input id="f-nombre" type="text" required maxlength="80" placeholder="Ej: Press banca">
+    </label>
+    <label>Grupo muscular
+      <select id="f-grupo" required></select>
+    </label>
+    <label>Tipo de carga
+      <select id="f-carga" required></select>
+    </label>
+    <label>Notas (opcional)
+      <textarea id="f-notas" rows="3" placeholder="Ej: agarre ancho, banco a 30º..."></textarea>
+    </label>
+    <div class="fila-botones">
+      <button type="button" id="btn-cancelar" class="boton">Cancelar</button>
+      <button type="submit" class="boton principal">Guardar</button>
+    </div>
+  </form>
+</div>
+
+<script src="db.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
