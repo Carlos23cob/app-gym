@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0b0c">
+<title>APP GYM</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="cabecera"><h1>APP GYM</h1></header>
+<main class="contenido">
+  <section id="vista-entrenamientos" class="vista activa">
+    <h2>Entrenamientos</h2>
+    <div class="tarjeta">
+      <p>Aquí aparecerán tus entrenamientos por días (Empuje, Tirón, Pierna...).</p>
+      <p class="suave">Se activará en una fase posterior.</p>
+    </div>
+  </section>
+  <section id="vista-ejercicios" class="vista">
+    <h2>Ejercicios</h2>
+    <div class="tarjeta">
+      <p>Aquí podrás crear, buscar, editar y borrar ejercicios.</p>
+      <p class="suave">Se activará en la Fase 2.</p>
+    </div>
+  </section>
+  <p class="version" id="estado-red"></p>
+  <p class="version">APP GYM v0.1 · Fase 1</p>
+</main>
+<nav class="navegacion">
+  <button class="pestana activa" data-vista="vista-entrenamientos">Entrenamientos</button>
+  <button class="pestana" data-vista="vista-ejercicios">Ejercicios</button>
+</nav>
+<script src="app.js"></script>
+</body>
+</html>

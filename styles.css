@@ -1,0 +1,17 @@
+/* Estilos de APP GYM: oscuro y minimalista */
+:root{--fondo:#0b0b0c;--tarjeta:#161618;--borde:#26262a;--texto:#f2f2f3;--gris:#9a9aa2;--acento:#4ade80}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--fondo);color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.cabecera{position:sticky;top:0;background:var(--fondo);border-bottom:1px solid var(--borde);padding:14px 16px;text-align:center;z-index:5}
+.cabecera h1{margin:0;font-size:1.3rem;letter-spacing:.15em}
+.contenido{max-width:720px;margin:0 auto;padding:16px 16px 100px}
+.vista{display:none}.vista.activa{display:block}
+h2{font-size:1.2rem;margin:8px 0 14px}
+.tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:14px;padding:18px}
+.tarjeta p{margin:0 0 8px}
+.suave,.version{color:var(--gris);font-size:.9rem}
+.version{text-align:center;margin-top:24px}
+.navegacion{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--tarjeta);border-top:1px solid var(--borde);padding-bottom:env(safe-area-inset-bottom)}
+.pestana{flex:1;min-height:60px;background:none;border:0;color:var(--gris);font-size:1rem;font-weight:600;cursor:pointer;border-top:3px solid transparent}
+.pestana.activa{color:var(--acento);border-top-color:var(--acento)}
+.pestana:hover{color:var(--texto)}
