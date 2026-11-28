@@ -1,4 +1,4 @@
-// APP GYM v0.2 - Pestañas y gestión de ejercicios
+// APP GYM - Pestañas y gestión de ejercicios
 
 const GRUPOS = ['Bíceps','Espalda alta','Espalda dorsal','Pecho','Hombro','Hombro posterior','Trapecios','Tríceps','Gemelo','Sóleo','Cuádriceps','Isquiotibial','Glúteo','Grupo mixto pierna'];
 const CARGAS = ['Barra','Mancuerna','Máquina','Polea','Peso corporal','Gomas'];

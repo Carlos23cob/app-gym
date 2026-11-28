@@ -11,7 +11,10 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="cabecera"><h1>APP GYM</h1></header>
+<header class="cabecera">
+  <h1>APP GYM</h1>
+  <button id="btn-datos" class="boton-cabecera">Datos</button>
+</header>
 <main class="contenido">
   <section id="vista-entrenamientos" class="vista activa">
     <h2>Entrenamientos</h2>
@@ -32,7 +35,7 @@
   </section>
 
   <p class="version" id="estado-red"></p>
-  <p class="version">APP GYM v0.2 · Fase 2</p>
+  <p class="version">APP GYM v0.3 · Copias de datos</p>
 </main>
 
 <nav class="navegacion">
@@ -40,7 +43,7 @@
   <button class="pestana" data-vista="vista-ejercicios">Ejercicios</button>
 </nav>
 
-<!-- Formulario de ejercicio (ventana emergente) -->
+<!-- Formulario de ejercicio -->
 <div id="modal" class="modal oculto">
   <form id="formulario" class="formulario">
     <h3 id="titulo-form">Nuevo ejercicio</h3>
@@ -63,7 +66,35 @@
   </form>
 </div>
 
+<!-- Ventana de datos: exportar e importar -->
+<div id="modal-datos" class="modal oculto">
+  <div class="formulario">
+    <h3>Datos y copias</h3>
+
+    <p class="suave">Copia de seguridad completa (para pasar datos entre móvil y PC)</p>
+    <button id="btn-exp-json" class="boton principal ancho">Exportar copia JSON</button>
+    <button id="btn-imp-json" class="boton ancho">Importar copia JSON</button>
+
+    <p class="suave">Hoja de cálculo (Excel, Google Sheets)</p>
+    <button id="btn-exp-csv" class="boton ancho">Exportar CSV</button>
+    <button id="btn-imp-csv" class="boton ancho">Importar CSV</button>
+
+    <p class="suave">Documento para leer o imprimir</p>
+    <button id="btn-exp-pdf" class="boton ancho">Exportar PDF</button>
+
+    <p id="mensaje-datos" class="mensaje"></p>
+    <button id="btn-cerrar-datos" class="boton ancho">Cerrar</button>
+
+    <input type="file" id="archivo-json" accept=".json,application/json" hidden>
+    <input type="file" id="archivo-csv" accept=".csv,text/csv" hidden>
+  </div>
+</div>
+
+<!-- Zona que solo se usa al crear el PDF -->
+<div id="zona-impresion"></div>
+
 <script src="db.js"></script>
 <script src="app.js"></script>
+<script src="datos.js"></script>
 </body>
 </html>

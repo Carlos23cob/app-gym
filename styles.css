@@ -4,6 +4,7 @@
 html,body{margin:0;background:var(--fondo);color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .cabecera{position:sticky;top:0;background:var(--fondo);border-bottom:1px solid var(--borde);padding:14px 16px;text-align:center;z-index:5}
 .cabecera h1{margin:0;font-size:1.3rem;letter-spacing:.15em}
+.boton-cabecera{position:absolute;right:12px;top:50%;transform:translateY(-50%);min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--borde);background:var(--tarjeta);color:var(--acento);font-size:.95rem;font-weight:600;cursor:pointer}
 .contenido{max-width:720px;margin:0 auto;padding:16px 16px 100px}
 .vista{display:none}.vista.activa{display:block}
 h2{font-size:1.2rem;margin:8px 0 14px}
@@ -15,17 +16,16 @@ h2{font-size:1.2rem;margin:8px 0 14px}
 .pestana{flex:1;min-height:60px;background:none;border:0;color:var(--gris);font-size:1rem;font-weight:600;cursor:pointer;border-top:3px solid transparent}
 .pestana.activa{color:var(--acento);border-top-color:var(--acento)}
 
-/* Botones y campos */
 .boton{min-height:50px;padding:0 20px;border-radius:12px;border:1px solid var(--borde);background:var(--tarjeta);color:var(--texto);font-size:1rem;font-weight:600;cursor:pointer}
 .boton.principal{background:var(--acento);color:#06210f;border-color:var(--acento)}
 .boton.peligro{color:var(--peligro)}
+.boton.ancho{width:100%;display:block;margin-bottom:10px}
 #btn-nuevo{width:100%;margin-bottom:12px}
 input,select,textarea{width:100%;min-height:48px;padding:10px 12px;border-radius:10px;border:1px solid var(--borde);background:#101012;color:var(--texto);font-size:1rem;font-family:inherit}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--acento);outline-offset:0}
 .filtros{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 .filtros input{flex:2 1 180px}.filtros select{flex:1 1 160px}
 
-/* Tarjeta de ejercicio */
 .ej-nombre{font-size:1.1rem;font-weight:700;margin:0 0 6px}
 .etiquetas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .etiqueta{font-size:.8rem;padding:4px 10px;border-radius:20px;background:#222226;color:var(--gris)}
@@ -34,7 +34,6 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acento);outline-
 .acciones{display:flex;gap:8px;margin-top:12px}
 .acciones .boton{flex:1;min-height:46px}
 
-/* Ventana del formulario */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;z-index:20}
 .modal.oculto{display:none}
 .formulario{width:100%;max-width:520px;background:var(--tarjeta);border:1px solid var(--borde);border-radius:16px;padding:20px;margin-top:20px}
@@ -42,3 +41,18 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acento);outline-
 .formulario label{display:block;color:var(--gris);font-size:.9rem;margin-bottom:12px}
 .formulario label>*{margin-top:6px;color:var(--texto)}
 .fila-botones{display:flex;gap:10px;margin-top:8px}.fila-botones .boton{flex:1}
+.mensaje{white-space:pre-wrap;color:var(--acento);font-size:.95rem;margin:6px 0 12px}
+.mensaje.error{color:var(--peligro)}
+
+/* PDF: solo se ve al imprimir */
+#zona-impresion{display:none}
+@media print{
+  body>*:not(#zona-impresion){display:none !important}
+  #zona-impresion{display:block;background:#fff;color:#000;font-family:Arial,sans-serif;padding:10px}
+  html,body{background:#fff}
+  #zona-impresion h1{font-size:20px;margin:0 0 4px}
+  #zona-impresion h2{font-size:15px;margin:16px 0 6px;border-bottom:1px solid #999}
+  #zona-impresion table{width:100%;border-collapse:collapse;font-size:12px}
+  #zona-impresion td,#zona-impresion th{border:1px solid #bbb;padding:5px;text-align:left;vertical-align:top}
+  #zona-impresion .fecha{color:#555;font-size:12px}
+}

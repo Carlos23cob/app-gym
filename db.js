@@ -25,5 +25,32 @@ const BD = {
   },
   todos() { return this._op('readonly', s => s.getAll()); },
   guardar(ej) { return this._op('readwrite', s => s.put(ej)); },
-  borrar(id) { return this._op('readwrite', s => s.delete(id)); }
+  borrar(id) { return this._op('readwrite', s => s.delete(id)); },
+
+  // Borra todo lo que hay y lo sustituye por la lista (importar JSON)
+  async reemplazarTodos(lista) {
+    const bd = await this.abrir();
+    return new Promise((ok, fallo) => {
+      const t = bd.transaction('ejercicios', 'readwrite');
+      const s = t.objectStore('ejercicios');
+      s.clear();
+      lista.forEach(e => s.put(e));
+      t.oncomplete = () => ok();
+      t.onerror = () => fallo(t.error);
+      t.onabort = () => fallo(t.error);
+    });
+  },
+
+  // Añade ejercicios nuevos sin tocar los que ya existen (importar CSV)
+  async anadirVarios(lista) {
+    const bd = await this.abrir();
+    return new Promise((ok, fallo) => {
+      const t = bd.transaction('ejercicios', 'readwrite');
+      const s = t.objectStore('ejercicios');
+      lista.forEach(e => { const copia = Object.assign({}, e); delete copia.id; s.add(copia); });
+      t.oncomplete = () => ok();
+      t.onerror = () => fallo(t.error);
+      t.onabort = () => fallo(t.error);
+    });
+  }
 };
