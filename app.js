@@ -1,7 +1,21 @@
-// APP GYM v0.7 - Ejercicios, registros y planes (semanas y días) con registro de series desde el día
+// APP GYM v0.8 - Ejercicios, registros y planes (semanas y días); tipos de serie con rango de repeticiones
 const GRUPOS = ['Bíceps','Espalda alta','Espalda dorsal','Pecho','Hombro','Hombro posterior','Trapecios','Tríceps','Gemelo','Sóleo','Cuádriceps','Isquiotibial','Glúteo','Grupo mixto pierna'];
 const CARGAS = ['Barra','Mancuerna','Máquina','Polea','Peso corporal','Gomas'];
-const TIPOS_SERIE = ['Calent.','Aprox.','Hpf.RIR.3','Hpf.RIR.2','Hpf.RIR.1','Hpf.RIR.0','Fuerza Max.','Isométrico','Potencia','Fallo','Drop-set'];
+// El número entre paréntesis es el rango de repeticiones habitual (solo informativo)
+const TIPOS_SERIE = [
+  'Calent. (8-12)', 'Aprox. (3-5)',
+  'Hpf.RIR.3 (8-12)', 'Hpf.RIR.2 (8-12)', 'Hpf.RIR.1 (8-12)', 'Hpf.RIR.0 (8-12)',
+  'Fuerza Max. (3-5)', 'Prueb.F.Max. (1)', 'Isométrico', 'Potencia', 'Fallo (8-15)', 'Drop-set'
+];
+const TIPO_POR_DEFECTO = 'Hpf.RIR.3 (8-12)';
+// Nombres antiguos de las versiones anteriores -> nombre nuevo (para no perder los registros ya guardados)
+const TIPOS_ANTIGUOS = {
+  'Calent.': 'Calent. (8-12)', 'Aprox.': 'Aprox. (3-5)',
+  'Hpf.RIR.3': 'Hpf.RIR.3 (8-12)', 'Hpf.RIR.2': 'Hpf.RIR.2 (8-12)',
+  'Hpf.RIR.1': 'Hpf.RIR.1 (8-12)', 'Hpf.RIR.0': 'Hpf.RIR.0 (8-12)',
+  'Fuerza Max.': 'Fuerza Max. (3-5)', 'Fallo': 'Fallo (8-15)'
+};
+function tipoActual(t) { return TIPOS_ANTIGUOS[t] || t; }
 const TIPOS_DIA = ['Full body','Empuje','Tirón','Pierna','Torso'];
 const MAX_SEMANAS = 12;
 const MAX_DIAS = 7;
@@ -79,6 +93,11 @@ async function cargar() {
     ejercicios = await BD.todos();
     registros = await BD.todosRegistros();
     planes = await BD.todosPlanes();
+    // Renombra una sola vez los tipos de serie antiguos de los registros ya guardados
+    if (registros.some(r => TIPOS_ANTIGUOS[r.tipo])) {
+      registros.forEach(r => { r.tipo = tipoActual(r.tipo); });
+      await BD.reemplazarTodosRegistros(registros);
+    }
   } catch (err) {
     alert('No se pudo abrir la base de datos de este navegador.');
     ejercicios = []; registros = []; planes = [];
@@ -343,7 +362,6 @@ function rellenarSelectEjercicios() {
   disponibles.forEach(e => select.add(new Option(e.nombre, e.id)));
 }
 
-// Resumen del último día registrado de un ejercicio: "dd/mm/aaaa: 80 kg × 8 · ..."
 function resumenUltimo(id) {
   const del = registrosDeEjercicio(id);
   if (!del.length) return 'Sin registros todavía.';
@@ -474,7 +492,7 @@ function abrirEjercicio(ej, desdeDia) {
   $('r-peso').value = '';
   $('r-reps').value = '';
   $('r-notas').value = '';
-  $('r-tipo').value = 'Hpf.RIR.3';
+  $('r-tipo').value = TIPO_POR_DEFECTO;
   $('mensaje-registro').textContent = '';
   $('btn-guardar-registro').textContent = 'Guardar serie';
   $('btn-cerrar-ejercicio').textContent = ejercicioDesdeDia ? 'Volver al día' : 'Cerrar';
@@ -531,7 +549,7 @@ function editarRegistro(r) {
   $('r-serie').value = r.serie;
   $('r-peso').value = r.peso === null || r.peso === undefined ? '' : r.peso;
   $('r-reps').value = r.reps;
-  $('r-tipo').value = r.tipo;
+  $('r-tipo').value = tipoActual(r.tipo);
   $('r-notas').value = r.notas || '';
   $('btn-guardar-registro').textContent = 'Guardar cambios';
   $('mensaje-registro').textContent = 'Editando la serie ' + r.serie + ' del ' + fechaBonita(r.fecha) + '.';

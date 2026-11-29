@@ -1,4 +1,4 @@
-// APP GYM v0.7 - Exportar e importar datos
+// APP GYM v0.8 - Exportar e importar datos
 const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 function fechaHoy() { return new Date().toLocaleDateString('sv-SE'); }
 function mensaje(texto, error) {
@@ -55,7 +55,10 @@ $('archivo-json').onchange = async ev => {
         if (Number.isInteger(e.id)) o.id = e.id;
         return o;
       });
-    const reg = Array.isArray(datos.registros) ? datos.registros.filter(r => r && Number.isInteger(r.ejercicioId)) : [];
+    // Los tipos de serie de copias antiguas se actualizan a los nombres nuevos
+    const reg = Array.isArray(datos.registros)
+      ? datos.registros.filter(r => r && Number.isInteger(r.ejercicioId)).map(r => Object.assign({}, r, { tipo: tipoActual(r.tipo) }))
+      : [];
     const pl = Array.isArray(datos.planes) ? datos.planes.map(limpiarPlan).filter(Boolean) : [];
     const ok = confirm('ATENCIÓN: importar esta copia BORRARÁ los ejercicios, registros y entrenamientos actuales de este dispositivo.\n\nSe importarán ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + pl.length + ' entrenamientos.\n\n¿Continuar?');
     if (!ok) { mensaje('Importación cancelada. No se ha cambiado nada.'); return; }
