@@ -1,4 +1,3 @@
-/* Estilos de APP GYM: oscuro y minimalista */
 :root{--fondo:#0b0b0c;--tarjeta:#161618;--borde:#26262a;--texto:#f2f2f3;--gris:#9a9aa2;--acento:#4ade80;--peligro:#f87171}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--fondo);color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -8,6 +7,7 @@ html,body{margin:0;background:var(--fondo);color:var(--texto);font-family:system
 .contenido{max-width:720px;margin:0 auto;padding:16px 16px 100px}
 .vista{display:none}.vista.activa{display:block}
 h2{font-size:1.2rem;margin:8px 0 14px}
+h3.titulo-semana{margin:18px 0 10px;font-size:1.05rem;color:var(--acento)}
 h4{margin:18px 0 10px}
 .tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:14px;padding:18px;margin-bottom:12px}
 .tarjeta p{margin:0 0 8px}
@@ -17,17 +17,16 @@ h4{margin:18px 0 10px}
 .navegacion{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--tarjeta);border-top:1px solid var(--borde);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 .pestana{flex:1;min-height:60px;background:none;border:0;color:var(--gris);font-size:1rem;font-weight:600;cursor:pointer;border-top:3px solid transparent}
 .pestana.activa{color:var(--acento);border-top-color:var(--acento)}
-
 .boton{min-height:50px;padding:0 20px;border-radius:12px;border:1px solid var(--borde);background:var(--tarjeta);color:var(--texto);font-size:1rem;font-weight:600;cursor:pointer}
 .boton.principal{background:var(--acento);color:#06210f;border-color:var(--acento)}
 .boton.peligro{color:var(--peligro)}
 .boton.ancho{width:100%;display:block;margin-bottom:10px}
-#btn-nuevo{width:100%;margin-bottom:12px}
+.boton:disabled{opacity:.45;cursor:not-allowed}
+#btn-nuevo,#btn-nuevo-entreno{width:100%;margin-bottom:12px}
 input,select,textarea{width:100%;min-height:48px;padding:10px 12px;border-radius:10px;border:1px solid var(--borde);background:#101012;color:var(--texto);font-size:1rem;font-family:inherit}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--acento);outline-offset:0}
 .filtros{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 .filtros input{flex:2 1 180px}.filtros select{flex:1 1 160px}
-
 .ej-nombre{font-size:1.1rem;font-weight:700;margin:0 0 6px}
 .etiquetas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .etiqueta{font-size:.8rem;padding:4px 10px;border-radius:20px;background:#222226;color:var(--gris)}
@@ -35,12 +34,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acento);outline-
 .ej-notas{color:var(--gris);font-size:.9rem;white-space:pre-wrap}
 .acciones{display:flex;gap:8px;margin-top:12px}
 .acciones .boton{flex:1;min-height:46px}
-
 .ultimo-titulo{font-weight:700;margin:0 0 8px}
 .serie-linea{margin:0 0 6px;color:var(--texto)}
 .fila-registro{border-bottom:1px solid var(--borde);padding-bottom:8px;margin-bottom:8px}
 .fila-registro:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
-
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;z-index:20}
 .modal.oculto{display:none}
 .formulario{width:100%;max-width:520px;background:var(--tarjeta);border:1px solid var(--borde);border-radius:16px;padding:20px;margin-top:20px}
@@ -50,8 +47,6 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acento);outline-
 .fila-botones{display:flex;gap:10px;margin-top:8px}.fila-botones .boton{flex:1}
 .mensaje{white-space:pre-wrap;color:var(--acento);font-size:.95rem;margin:6px 0 12px}
 .mensaje.error{color:var(--peligro)}
-
-/* PDF: solo se ve al imprimir */
 #zona-impresion{display:none}
 @media print{
   body>*:not(#zona-impresion){display:none !important}

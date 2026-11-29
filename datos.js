@@ -1,14 +1,11 @@
-// APP GYM v0.4 - Exportar e importar datos (JSON, CSV y PDF)
+// APP GYM v0.5.1 - Exportar e importar datos
 const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-
 function fechaHoy() { return new Date().toLocaleDateString('sv-SE'); }
-
 function mensaje(texto, error) {
   const m = $('mensaje-datos');
   m.textContent = texto;
   m.className = 'mensaje' + (error ? ' error' : '');
 }
-
 function descargar(nombre, contenido, tipo) {
   const blob = new Blob([contenido], { type: tipo });
   const url = URL.createObjectURL(blob);
@@ -17,23 +14,17 @@ function descargar(nombre, contenido, tipo) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
-
 $('btn-datos').onclick = () => { mensaje(''); $('modal-datos').classList.remove('oculto'); };
 $('btn-cerrar-datos').onclick = () => $('modal-datos').classList.add('oculto');
 
 // ---------- JSON ----------
 $('btn-exp-json').onclick = async () => {
-  const ejercicios = await BD.todos();
-  const registros = await BD.todosRegistros();
-  const copia = {
-    app: 'APP GYM',
-    formato: 2,
-    fecha: new Date().toISOString(),
-    ejercicios,
-    registros
-  };
+  const ej = await BD.todos();
+  const reg = await BD.todosRegistros();
+  const ent = await BD.todosEntrenamientos();
+  const copia = { app: 'APP GYM', formato: 3, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, entrenamientos: ent };
   descargar('app-gym-copia-' + fechaHoy() + '.json', JSON.stringify(copia, null, 2), 'application/json');
-  mensaje('Copia exportada: ' + ejercicios.length + ' ejercicios y ' + registros.length + ' series.\nBusca el archivo en Descargas.');
+  mensaje('Copia exportada: ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + ent.length + ' entrenamientos.\nBusca el archivo en Descargas.');
 };
 
 $('btn-imp-json').onclick = () => $('archivo-json').click();
@@ -44,24 +35,24 @@ $('archivo-json').onchange = async ev => {
   try {
     const datos = JSON.parse(await archivo.text());
     if (datos.app !== 'APP GYM' || !Array.isArray(datos.ejercicios)) throw new Error('formato');
-
-    const ejercicios = datos.ejercicios
+    const ej = datos.ejercicios
       .filter(e => e && typeof e.nombre === 'string' && e.nombre.trim())
       .map(e => {
         const o = { nombre: e.nombre.trim(), grupo: String(e.grupo || ''), carga: String(e.carga || ''), notas: String(e.notas || '') };
         if (Number.isInteger(e.id)) o.id = e.id;
         return o;
       });
-
-    const registros = Array.isArray(datos.registros) ? datos.registros.filter(r => r && Number.isInteger(r.ejercicioId)) : [];
-
-    const ok = confirm('ATENCIÓN: importar esta copia BORRARÁ los ejercicios y registros actuales de este dispositivo.\n\nSe importarán ' + ejercicios.length + ' ejercicios y ' + registros.length + ' series.\n\n¿Continuar?');
+    const reg = Array.isArray(datos.registros) ? datos.registros.filter(r => r && Number.isInteger(r.ejercicioId)) : [];
+    const ent = Array.isArray(datos.entrenamientos)
+      ? datos.entrenamientos.filter(e => e && typeof e.nombre === 'string').map(e => Object.assign({}, e, { ejercicios: Array.isArray(e.ejercicios) ? e.ejercicios : [] }))
+      : [];
+    const ok = confirm('ATENCIÓN: importar esta copia BORRARÁ los ejercicios, registros y entrenamientos actuales de este dispositivo.\n\nSe importarán ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + ent.length + ' entrenamientos.\n\n¿Continuar?');
     if (!ok) { mensaje('Importación cancelada. No se ha cambiado nada.'); return; }
-
-    await BD.reemplazarTodos(ejercicios);
-    await BD.reemplazarTodosRegistros(registros);
+    await BD.reemplazarTodos(ej);
+    await BD.reemplazarTodosRegistros(reg);
+    await BD.reemplazarTodosEntrenamientos(ent);
     await cargar();
-    mensaje('Copia importada: ' + ejercicios.length + ' ejercicios y ' + registros.length + ' series.');
+    mensaje('Copia importada: ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + ent.length + ' entrenamientos.');
   } catch (e) {
     mensaje('El archivo no es una copia válida de APP GYM. No se ha cambiado nada.', true);
   }
@@ -74,31 +65,19 @@ $('btn-exp-csv').onclick = async () => {
   const lista = (await BD.todos()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const filas = [['nombre', 'grupo', 'carga', 'notas']];
   lista.forEach(e => filas.push([e.nombre, e.grupo, e.carga, e.notas || '']));
-  const texto = '\ufeff' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n');
-  descargar('app-gym-ejercicios-' + fechaHoy() + '.csv', texto, 'text/csv;charset=utf-8');
+  descargar('app-gym-ejercicios-' + fechaHoy() + '.csv', '\ufeff' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
   mensaje('CSV de ejercicios exportado: ' + lista.length + ' ejercicios.');
 };
 
 $('btn-exp-csv-registros').onclick = async () => {
-  const ejercicios = await BD.todos();
-  const registros = (await BD.todosRegistros()).sort((a, b) => b.fecha.localeCompare(a.fecha) || a.serie - b.serie);
-  if (!registros.length) { mensaje('Todavía no hay registros para exportar.', true); return; }
-
-  const nombreEjercicio = new Map(ejercicios.map(e => [e.id, e.nombre]));
+  const ej = await BD.todos();
+  const reg = (await BD.todosRegistros()).sort((a, b) => b.fecha.localeCompare(a.fecha) || a.serie - b.serie);
+  if (!reg.length) { mensaje('Todavía no hay registros para exportar.', true); return; }
+  const nombres = new Map(ej.map(e => [e.id, e.nombre]));
   const filas = [['fecha', 'ejercicio', 'serie', 'peso_kg', 'repeticiones', 'tipo_serie', 'notas']];
-  registros.forEach(r => filas.push([
-    r.fecha,
-    nombreEjercicio.get(r.ejercicioId) || 'Ejercicio borrado',
-    r.serie,
-    r.peso === null || r.peso === undefined ? '' : r.peso,
-    r.reps,
-    r.tipo,
-    r.notas || ''
-  ]));
-
-  const texto = '\ufeff' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n');
-  descargar('app-gym-registros-' + fechaHoy() + '.csv', texto, 'text/csv;charset=utf-8');
-  mensaje('CSV de registros exportado: ' + registros.length + ' series.');
+  reg.forEach(r => filas.push([r.fecha, nombres.get(r.ejercicioId) || 'Ejercicio borrado', r.serie, r.peso === null || r.peso === undefined ? '' : r.peso, r.reps, r.tipo, r.notas || '']));
+  descargar('app-gym-registros-' + fechaHoy() + '.csv', '\ufeff' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+  mensaje('CSV de registros exportado: ' + reg.length + ' series.');
 };
 
 function leerCSV(texto) {
@@ -131,15 +110,13 @@ $('archivo-csv').onchange = async ev => {
     const filas = leerCSV(await archivo.text());
     if (filas.length < 2) throw new Error('vacío');
     const cab = filas[0].map(norm);
-    const col = (...nombres) => cab.findIndex(c => nombres.includes(c));
+    const col = (...n) => cab.findIndex(c => n.includes(c));
     const iN = col('nombre'), iG = col('grupo', 'grupo muscular'), iC = col('carga', 'tipo de carga'), iT = col('notas');
     if (iN < 0 || iG < 0 || iC < 0) throw new Error('columnas');
-
     const grupos = new Map(GRUPOS.map(g => [norm(g), g]));
     const cargas = new Map(CARGAS.map(c => [norm(c), c]));
     const existentes = new Set(ejercicios.map(e => norm(e.nombre)));
     const nuevos = []; let repetidos = 0, invalidos = 0;
-
     filas.slice(1).forEach(f => {
       const nombre = (f[iN] || '').trim();
       const grupo = grupos.get(norm(f[iG]));
@@ -149,7 +126,6 @@ $('archivo-csv').onchange = async ev => {
       existentes.add(norm(nombre));
       nuevos.push({ nombre, grupo, carga, notas: iT >= 0 ? (f[iT] || '').trim() : '' });
     });
-
     const ok = confirm('Se van a AÑADIR ' + nuevos.length + ' ejercicios nuevos (no se borra nada).\nRepetidos que se saltan: ' + repetidos + '.\nFilas no válidas: ' + invalidos + '.\n\n¿Continuar?');
     if (!ok) { mensaje('Importación cancelada. No se ha cambiado nada.'); return; }
     await BD.anadirVarios(nuevos);
