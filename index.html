@@ -33,7 +33,7 @@
   </section>
 
   <p class="version" id="estado-red"></p>
-  <p class="version">APP GYM v0.6 · Planes con semanas y días</p>
+  <p class="version">APP GYM v0.7 · Registrar series desde el plan</p>
 </main>
 
 <nav class="navegacion">
@@ -64,7 +64,7 @@
   </form>
 </div>
 
-<!-- Crear o editar un plan: nombre, semanas y días de cada semana -->
+<!-- Crear o editar un plan -->
 <div id="modal-plan-form" class="modal oculto">
   <form id="formulario-plan" class="formulario">
     <h3 id="titulo-plan-form">Nuevo entrenamiento</h3>
@@ -86,7 +86,7 @@
   </form>
 </div>
 
-<!-- Ver un plan completo: semanas y días -->
+<!-- Ver un plan completo -->
 <div id="modal-plan" class="modal oculto">
   <div class="formulario">
     <h3 id="titulo-plan">Entrenamiento</h3>
@@ -108,18 +108,18 @@
   <div class="formulario">
     <h3 id="titulo-dia">Día</h3>
     <p id="info-dia" class="suave"></p>
+    <h4>Ejercicios del día</h4>
+    <div id="lista-ejercicios-dia"></div>
     <div class="tarjeta-interna">
-      <h4>Añadir ejercicio</h4>
+      <h4>Añadir ejercicio al día</h4>
       <select id="select-ejercicio-dia"></select>
       <button id="btn-anadir-ejercicio" class="boton principal ancho">Añadir ejercicio</button>
     </div>
-    <h4>Ejercicios del día</h4>
-    <div id="lista-ejercicios-dia"></div>
     <button id="btn-cerrar-dia" class="boton ancho">Volver al plan</button>
   </div>
 </div>
 
-<!-- Ficha e historial de un ejercicio -->
+<!-- Ficha e historial de un ejercicio (también se abre desde un día del plan) -->
 <div id="modal-ejercicio" class="modal oculto">
   <div class="formulario">
     <h3 id="titulo-ejercicio">Ejercicio</h3>

@@ -1,4 +1,4 @@
-// APP GYM v0.6 - Exportar e importar datos
+// APP GYM v0.7 - Exportar e importar datos
 const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 function fechaHoy() { return new Date().toLocaleDateString('sv-SE'); }
 function mensaje(texto, error) {
@@ -17,7 +17,6 @@ function descargar(nombre, contenido, tipo) {
 $('btn-datos').onclick = () => { mensaje(''); $('modal-datos').classList.remove('oculto'); };
 $('btn-cerrar-datos').onclick = () => $('modal-datos').classList.add('oculto');
 
-// Deja un plan importado con la estructura correcta
 function limpiarPlan(p) {
   if (!p || typeof p.nombre !== 'string' || !Array.isArray(p.semanas)) return null;
   const semanas = p.semanas.map(s => ({

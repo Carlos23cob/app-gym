@@ -1,4 +1,4 @@
-// APP GYM v0.6 - Ejercicios, registros y planes de entrenamiento (semanas y días)
+// APP GYM v0.7 - Ejercicios, registros y planes (semanas y días) con registro de series desde el día
 const GRUPOS = ['Bíceps','Espalda alta','Espalda dorsal','Pecho','Hombro','Hombro posterior','Trapecios','Tríceps','Gemelo','Sóleo','Cuádriceps','Isquiotibial','Glúteo','Grupo mixto pierna'];
 const CARGAS = ['Barra','Mancuerna','Máquina','Polea','Peso corporal','Gomas'];
 const TIPOS_SERIE = ['Calent.','Aprox.','Hpf.RIR.3','Hpf.RIR.2','Hpf.RIR.1','Hpf.RIR.0','Fuerza Max.','Isométrico','Potencia','Fallo','Drop-set'];
@@ -12,13 +12,13 @@ let registros = [];
 let planes = [];
 let editandoId = null;
 let ejercicioAbierto = null;
+let ejercicioDesdeDia = false;
 let editandoRegistroId = null;
 let planAbierto = null;
 let planEditando = null;
 let diaAbierto = null;
 let diasForm = [];
 
-// ---------- Pestañas ----------
 const pestanas = document.querySelectorAll('.pestana');
 const vistas = document.querySelectorAll('.vista');
 pestanas.forEach(p => p.addEventListener('click', () => {
@@ -74,7 +74,6 @@ function nombresEjercicios(ids) {
 }
 function totalDias(plan) { return plan.semanas.reduce((t, s) => t + s.dias.length, 0); }
 
-// ---------- Carga ----------
 async function cargar() {
   try {
     ejercicios = await BD.todos();
@@ -111,7 +110,7 @@ function pintarLista() {
     if (e.notas) t.appendChild(crear('div', 'ej-notas', e.notas));
     const ac = crear('div', 'acciones');
     ac.append(
-      boton('Abrir', 'principal', () => abrirEjercicio(e)),
+      boton('Abrir', 'principal', () => abrirEjercicio(e, false)),
       boton('Editar', '', () => abrirFormulario(e)),
       boton('Borrar', 'peligro', () => borrarEjercicio(e))
     );
@@ -317,10 +316,11 @@ $('btn-cerrar-plan').onclick = () => {
 
 // ---------- Ver un día ----------
 function diaActual() { return planAbierto.semanas[diaAbierto.s].dias[diaAbierto.d]; }
+function etiquetaDia() { return 'Semana ' + (diaAbierto.s + 1) + ' · Día ' + (diaAbierto.d + 1); }
 
 function abrirDia(s, d) {
   diaAbierto = { s, d };
-  $('titulo-dia').textContent = 'Semana ' + (s + 1) + ' · Día ' + (d + 1);
+  $('titulo-dia').textContent = etiquetaDia();
   $('info-dia').textContent = planAbierto.nombre + ' · ' + diaActual().tipo;
   rellenarSelectEjercicios();
   pintarEjerciciosDia();
@@ -343,6 +343,16 @@ function rellenarSelectEjercicios() {
   disponibles.forEach(e => select.add(new Option(e.nombre, e.id)));
 }
 
+// Resumen del último día registrado de un ejercicio: "dd/mm/aaaa: 80 kg × 8 · ..."
+function resumenUltimo(id) {
+  const del = registrosDeEjercicio(id);
+  if (!del.length) return 'Sin registros todavía.';
+  const fecha = del.map(r => r.fecha).sort().reverse()[0];
+  const series = del.filter(r => r.fecha === fecha).sort((a, b) => a.serie - b.serie);
+  return 'Último (' + fechaBonita(fecha) + '): ' + series.map(r =>
+    (r.peso === null || r.peso === undefined || r.peso === '' ? 'sin peso' : r.peso + ' kg') + ' × ' + r.reps + ' (' + r.tipo + ')').join(' · ');
+}
+
 function pintarEjerciciosDia() {
   const zona = $('lista-ejercicios-dia');
   zona.textContent = '';
@@ -353,8 +363,15 @@ function pintarEjerciciosDia() {
   }
   lista.forEach((id, pos) => {
     const ej = ejercicioPorId(id);
-    const fila = crear('div', 'fila-registro');
-    fila.appendChild(crear('p', 'serie-linea', (pos + 1) + '. ' + (ej ? ej.nombre : 'Ejercicio borrado')));
+    const fila = crear('div', 'tarjeta-interna');
+    fila.appendChild(crear('p', 'ultimo-titulo', (pos + 1) + '. ' + (ej ? ej.nombre : 'Ejercicio borrado')));
+    if (ej) {
+      fila.appendChild(crear('p', 'ej-notas', ej.grupo + ' · ' + ej.carga));
+      fila.appendChild(crear('p', 'resumen-ultimo', resumenUltimo(id)));
+      const reg = crear('div', 'acciones');
+      reg.appendChild(boton('Registrar series', 'principal', () => abrirEjercicio(ej, true)));
+      fila.appendChild(reg);
+    }
     const botones = crear('div', 'acciones');
     const subir = boton('↑', '', () => moverEjercicio(pos, -1));
     subir.disabled = pos === 0;
@@ -446,11 +463,13 @@ function siguienteSerie() {
   return registrosDeEjercicio(ejercicioAbierto.id).filter(r => r.fecha === $('r-fecha').value).length + 1;
 }
 
-function abrirEjercicio(ej) {
+function abrirEjercicio(ej, desdeDia) {
   ejercicioAbierto = ej;
+  ejercicioDesdeDia = !!(desdeDia && diaAbierto);
   editandoRegistroId = null;
   $('titulo-ejercicio').textContent = ej.nombre;
-  $('info-ejercicio').textContent = ej.grupo + ' · ' + ej.carga + (ej.notas ? ' · ' + ej.notas : '');
+  const contexto = ejercicioDesdeDia ? planAbierto.nombre + ' · ' + etiquetaDia() + ' · ' : '';
+  $('info-ejercicio').textContent = contexto + ej.grupo + ' · ' + ej.carga + (ej.notas ? ' · ' + ej.notas : '');
   $('r-fecha').value = new Date().toLocaleDateString('sv-SE');
   $('r-peso').value = '';
   $('r-reps').value = '';
@@ -458,6 +477,7 @@ function abrirEjercicio(ej) {
   $('r-tipo').value = 'Hpf.RIR.3';
   $('mensaje-registro').textContent = '';
   $('btn-guardar-registro').textContent = 'Guardar serie';
+  $('btn-cerrar-ejercicio').textContent = ejercicioDesdeDia ? 'Volver al día' : 'Cerrar';
   $('r-serie').value = siguienteSerie();
   pintarUltimoRegistro();
   pintarHistorial();
@@ -468,7 +488,9 @@ $('btn-cerrar-ejercicio').onclick = () => {
   $('modal-ejercicio').classList.add('oculto');
   ejercicioAbierto = null;
   editandoRegistroId = null;
-  cargar();
+  if (ejercicioDesdeDia && diaAbierto) pintarEjerciciosDia();
+  else cargar();
+  ejercicioDesdeDia = false;
 };
 
 $('r-fecha').addEventListener('change', () => {

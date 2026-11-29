@@ -17,7 +17,6 @@ const BD = {
         if (!bd.objectStoreNames.contains('planes')) {
           bd.createObjectStore('planes', { keyPath: 'id', autoIncrement: true });
         }
-        // Los entrenamientos sueltos de la v0.5 (solo pruebas) se descartan
         if (bd.objectStoreNames.contains('entrenamientos')) {
           bd.deleteObjectStore('entrenamientos');
         }
