@@ -27,7 +27,7 @@ h4{margin:18px 0 10px}
 input,select,textarea{width:100%;min-height:48px;padding:10px 12px;border-radius:10px;border:1px solid var(--borde);background:#101012;color:var(--texto);font-size:1rem;font-family:inherit}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--acento);outline-offset:0}
 .filtros{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
-.filtros input{flex:2 1 180px}.filtros select{flex:1 1 160px}
+.filtros input{flex:1 1 100%}.filtros select{flex:1 1 150px}
 .ej-nombre{font-size:1.1rem;font-weight:700;margin:0 0 6px}
 .etiquetas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .etiqueta{font-size:.8rem;padding:4px 10px;border-radius:20px;background:#222226;color:var(--gris)}
@@ -49,6 +49,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acento);outline-
 .formulario h3{margin:0 0 14px}
 .formulario label{display:block;color:var(--gris);font-size:.9rem;margin-bottom:12px}
 .formulario label>*{margin-top:6px;color:var(--texto)}
+.formulario label>span{display:inline;margin-top:0;color:var(--gris)}
 .fila-botones{display:flex;gap:10px;margin-top:8px}.fila-botones .boton{flex:1}
 .mensaje{white-space:pre-wrap;color:var(--acento);font-size:.95rem;margin:6px 0 12px}
 .mensaje.error{color:var(--peligro)}
@@ -58,7 +59,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acento);outline-
   #zona-impresion{display:block;background:#fff;color:#000;font-family:Arial,sans-serif;padding:10px}
   html,body{background:#fff}
   #zona-impresion h1{font-size:20px;margin:0 0 4px}
-  #zona-impresion h2{font-size:15px;margin:16px 0 6px;border-bottom:1px solid #999}
+  #zona-impresion h2{font-size:16px;margin:18px 0 6px;border-bottom:2px solid #666}
+  #zona-impresion h3{font-size:13px;margin:12px 0 4px}
   #zona-impresion table{width:100%;border-collapse:collapse;font-size:12px}
   #zona-impresion td,#zona-impresion th{border:1px solid #bbb;padding:5px;text-align:left;vertical-align:top}
   #zona-impresion .fecha{color:#555;font-size:12px}

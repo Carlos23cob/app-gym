@@ -1,4 +1,4 @@
-// APP GYM v0.8 - Exportar e importar datos
+// APP GYM v0.9 - Exportar e importar datos
 const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 function fechaHoy() { return new Date().toLocaleDateString('sv-SE'); }
 function mensaje(texto, error) {
@@ -35,7 +35,7 @@ $('btn-exp-json').onclick = async () => {
   const ej = await BD.todos();
   const reg = await BD.todosRegistros();
   const pl = await BD.todosPlanes();
-  const copia = { app: 'APP GYM', formato: 4, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl };
+  const copia = { app: 'APP GYM', formato: 5, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl };
   descargar('app-gym-copia-' + fechaHoy() + '.json', JSON.stringify(copia, null, 2), 'application/json');
   mensaje('Copia exportada: ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + pl.length + ' entrenamientos.\nBusca el archivo en Descargas.');
 };
@@ -48,14 +48,18 @@ $('archivo-json').onchange = async ev => {
   try {
     const datos = JSON.parse(await archivo.text());
     if (datos.app !== 'APP GYM' || !Array.isArray(datos.ejercicios)) throw new Error('formato');
+    // Las copias antiguas no tienen familia: esos ejercicios pasan a Muscular
     const ej = datos.ejercicios
       .filter(e => e && typeof e.nombre === 'string' && e.nombre.trim())
       .map(e => {
-        const o = { nombre: e.nombre.trim(), grupo: String(e.grupo || ''), carga: String(e.carga || ''), notas: String(e.notas || '') };
+        const o = {
+          nombre: e.nombre.trim(),
+          familia: FAMILIAS.includes(e.familia) ? e.familia : 'Muscular',
+          grupo: String(e.grupo || ''), carga: String(e.carga || ''), notas: String(e.notas || '')
+        };
         if (Number.isInteger(e.id)) o.id = e.id;
         return o;
       });
-    // Los tipos de serie de copias antiguas se actualizan a los nombres nuevos
     const reg = Array.isArray(datos.registros)
       ? datos.registros.filter(r => r && Number.isInteger(r.ejercicioId)).map(r => Object.assign({}, r, { tipo: tipoActual(r.tipo) }))
       : [];
@@ -77,8 +81,8 @@ function celdaCSV(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""
 
 $('btn-exp-csv').onclick = async () => {
   const lista = (await BD.todos()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  const filas = [['nombre', 'grupo', 'carga', 'notas']];
-  lista.forEach(e => filas.push([e.nombre, e.grupo, e.carga, e.notas || '']));
+  const filas = [['nombre', 'familia', 'grupo', 'carga', 'notas']];
+  lista.forEach(e => filas.push([e.nombre, familiaDe(e), e.grupo, e.carga || '', e.notas || '']));
   descargar('app-gym-ejercicios-' + fechaHoy() + '.csv', '\ufeff' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
   mensaje('CSV de ejercicios exportado: ' + lista.length + ' ejercicios.');
 };
@@ -125,20 +129,23 @@ $('archivo-csv').onchange = async ev => {
     if (filas.length < 2) throw new Error('vacío');
     const cab = filas[0].map(norm);
     const col = (...n) => cab.findIndex(c => n.includes(c));
-    const iN = col('nombre'), iG = col('grupo', 'grupo muscular'), iC = col('carga', 'tipo de carga'), iT = col('notas');
-    if (iN < 0 || iG < 0 || iC < 0) throw new Error('columnas');
-    const grupos = new Map(GRUPOS.map(g => [norm(g), g]));
+    const iN = col('nombre'), iF = col('familia'), iG = col('grupo', 'grupo muscular', 'zona'), iC = col('carga', 'tipo de carga'), iT = col('notas');
+    if (iN < 0 || iG < 0) throw new Error('columnas');
+    const familias = new Map(FAMILIAS.map(f => [norm(f), f]));
     const cargas = new Map(CARGAS.map(c => [norm(c), c]));
     const existentes = new Set(ejercicios.map(e => norm(e.nombre)));
     const nuevos = []; let repetidos = 0, invalidos = 0;
     filas.slice(1).forEach(f => {
       const nombre = (f[iN] || '').trim();
-      const grupo = grupos.get(norm(f[iG]));
-      const carga = cargas.get(norm(f[iC]));
-      if (!nombre || !grupo || !carga) { invalidos++; return; }
+      // Sin columna familia (CSV antiguo) o vacía: Muscular
+      const familia = iF >= 0 && (f[iF] || '').trim() ? familias.get(norm(f[iF])) : 'Muscular';
+      if (!nombre || !familia) { invalidos++; return; }
+      const grupo = ZONAS[familia].find(z => norm(z) === norm(f[iG]));
+      const carga = familia === 'Muscular' ? cargas.get(norm(iC >= 0 ? f[iC] : '')) : '';
+      if (!grupo || (familia === 'Muscular' && !carga)) { invalidos++; return; }
       if (existentes.has(norm(nombre))) { repetidos++; return; }
       existentes.add(norm(nombre));
-      nuevos.push({ nombre, grupo, carga, notas: iT >= 0 ? (f[iT] || '').trim() : '' });
+      nuevos.push({ nombre, familia, grupo, carga, notas: iT >= 0 ? (f[iT] || '').trim() : '' });
     });
     const ok = confirm('Se van a AÑADIR ' + nuevos.length + ' ejercicios nuevos (no se borra nada).\nRepetidos que se saltan: ' + repetidos + '.\nFilas no válidas: ' + invalidos + '.\n\n¿Continuar?');
     if (!ok) { mensaje('Importación cancelada. No se ha cambiado nada.'); return; }
@@ -146,7 +153,7 @@ $('archivo-csv').onchange = async ev => {
     await cargar();
     mensaje('CSV importado.\nAñadidos: ' + nuevos.length + '\nRepetidos (saltados): ' + repetidos + '\nNo válidos: ' + invalidos);
   } catch (e) {
-    mensaje('El CSV no es válido. Debe tener las columnas: nombre, grupo, carga, notas. No se ha cambiado nada.', true);
+    mensaje('El CSV no es válido. Debe tener las columnas: nombre, familia, grupo, carga, notas (familia y carga son opcionales en los ejercicios musculares antiguos). No se ha cambiado nada.', true);
   }
 };
 
@@ -159,18 +166,24 @@ $('btn-exp-pdf').onclick = async () => {
   const h1 = document.createElement('h1'); h1.textContent = 'APP GYM - Ejercicios';
   const f = document.createElement('div'); f.className = 'fecha'; f.textContent = 'Fecha: ' + fechaHoy() + ' · Total: ' + lista.length;
   zona.append(h1, f);
-  GRUPOS.forEach(g => {
-    const deGrupo = lista.filter(e => e.grupo === g);
-    if (!deGrupo.length) return;
-    const h2 = document.createElement('h2'); h2.textContent = g;
-    const tabla = document.createElement('table');
-    const cab = tabla.insertRow();
-    ['Ejercicio', 'Carga', 'Notas'].forEach(t => { const th = document.createElement('th'); th.textContent = t; cab.appendChild(th); });
-    deGrupo.forEach(e => {
-      const r = tabla.insertRow();
-      [e.nombre, e.carga, e.notas || ''].forEach(t => { r.insertCell().textContent = t; });
+  FAMILIAS.forEach(familia => {
+    const deFamilia = lista.filter(e => familiaDe(e) === familia);
+    if (!deFamilia.length) return;
+    const hf = document.createElement('h2'); hf.textContent = familia;
+    zona.appendChild(hf);
+    ZONAS[familia].forEach(g => {
+      const deGrupo = deFamilia.filter(e => e.grupo === g);
+      if (!deGrupo.length) return;
+      const h3 = document.createElement('h3'); h3.textContent = g;
+      const tabla = document.createElement('table');
+      const cab = tabla.insertRow();
+      ['Ejercicio', 'Carga', 'Notas'].forEach(t => { const th = document.createElement('th'); th.textContent = t; cab.appendChild(th); });
+      deGrupo.forEach(e => {
+        const r = tabla.insertRow();
+        [e.nombre, e.carga || '-', e.notas || ''].forEach(t => { r.insertCell().textContent = t; });
+      });
+      zona.append(h3, tabla);
     });
-    zona.append(h2, tabla);
   });
   mensaje('Se abrirá la ventana de imprimir. Elige "Guardar como PDF" como destino.');
   setTimeout(() => window.print(), 300);

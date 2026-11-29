@@ -27,13 +27,14 @@
     <button id="btn-nuevo" class="boton principal">+ Nuevo ejercicio</button>
     <div class="filtros">
       <input id="buscador" type="search" placeholder="Buscar ejercicio...">
-      <select id="filtro-grupo"><option value="">Todos los grupos</option></select>
+      <select id="filtro-familia"><option value="">Todas las familias</option></select>
+      <select id="filtro-grupo"><option value="">Todos los grupos y zonas</option></select>
     </div>
     <div id="lista-ejercicios"></div>
   </section>
 
   <p class="version" id="estado-red"></p>
-  <p class="version">APP GYM v0.8 · Tipos de serie con rango de repeticiones</p>
+  <p class="version">APP GYM v0.9 · Familias de ejercicio</p>
 </main>
 
 <nav class="navegacion">
@@ -48,11 +49,14 @@
     <label>Nombre
       <input id="f-nombre" type="text" required maxlength="80" placeholder="Ej: Press banca">
     </label>
-    <label>Grupo muscular
+    <label>Familia del ejercicio
+      <select id="f-familia" required></select>
+    </label>
+    <label><span id="etiqueta-grupo">Grupo muscular</span>
       <select id="f-grupo" required></select>
     </label>
-    <label>Tipo de carga
-      <select id="f-carga" required></select>
+    <label id="f-carga-label">Tipo de carga
+      <select id="f-carga"></select>
     </label>
     <label>Notas (opcional)
       <textarea id="f-notas" rows="3" placeholder="Ej: agarre ancho, banco a 30º..."></textarea>

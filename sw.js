@@ -1,6 +1,6 @@
 // Service worker: permite usar la app sin conexión.
 // Primero intenta la red (para ver siempre la última versión) y, si no hay conexión, usa la copia guardada.
-const CACHE='app-gym-v9';
+const CACHE='app-gym-v10';
 const ARCHIVOS=['./','index.html','styles.css','app.js','db.js','datos.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ARCHIVOS.map(a=>new Request(a,{cache:'reload'})))));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim()));});

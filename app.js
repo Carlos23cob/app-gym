@@ -1,14 +1,25 @@
-// APP GYM v0.8 - Ejercicios, registros y planes (semanas y días); tipos de serie con rango de repeticiones
+// APP GYM v0.9 - Familias de ejercicio (Muscular, Movilidad, Flexibilidad), registros y planes
+const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const GRUPOS = ['Bíceps','Espalda alta','Espalda dorsal','Pecho','Hombro','Hombro posterior','Trapecios','Tríceps','Gemelo','Sóleo','Cuádriceps','Isquiotibial','Glúteo','Grupo mixto pierna'];
+const ZONAS_MOVILIDAD = ['Tobillo','Rodilla','Cadera','Espalda','Hombro','Codo','Cuello','Grupo mixto'];
+const ZONAS_FLEXIBILIDAD = ['Gemelos','Cuádriceps','Abductor','Aductor','Glúteo','Espalda','Bíceps','Tríceps','Hombro','Pecho','Cuello'];
+const ZONAS = { 'Muscular': GRUPOS, 'Movilidad': ZONAS_MOVILIDAD, 'Flexibilidad': ZONAS_FLEXIBILIDAD };
 const CARGAS = ['Barra','Mancuerna','Máquina','Polea','Peso corporal','Gomas'];
-// El número entre paréntesis es el rango de repeticiones habitual (solo informativo)
-const TIPOS_SERIE = [
-  'Calent. (8-12)', 'Aprox. (3-5)',
-  'Hpf.RIR.3 (8-12)', 'Hpf.RIR.2 (8-12)', 'Hpf.RIR.1 (8-12)', 'Hpf.RIR.0 (8-12)',
-  'Fuerza Max. (3-5)', 'Prueb.F.Max. (1)', 'Isométrico', 'Potencia', 'Fallo (8-15)', 'Drop-set'
-];
-const TIPO_POR_DEFECTO = 'Hpf.RIR.3 (8-12)';
-// Nombres antiguos de las versiones anteriores -> nombre nuevo (para no perder los registros ya guardados)
+
+// Tipos de serie de cada familia. El número entre paréntesis es el rango de repeticiones habitual (solo informativo)
+const TIPOS_SERIE_POR_FAMILIA = {
+  'Muscular': [
+    'Calent. (8-12)', 'Aprox. (3-5)',
+    'Hpf.RIR.3 (8-12)', 'Hpf.RIR.2 (8-12)', 'Hpf.RIR.1 (8-12)', 'Hpf.RIR.0 (8-12)',
+    'Fuerza Max. (3-5)', 'Prueb.F.Max. (1)', 'Resist. (15-20)',
+    'Isométrico', 'Potencia', 'Pliométrica', 'Fallo (8-15)', 'Drop-set'
+  ],
+  'Movilidad': ['Calentamiento', 'Descarga'],
+  'Flexibilidad': ['Flexibilidad']
+};
+const TIPO_POR_DEFECTO = { 'Muscular': 'Hpf.RIR.3 (8-12)', 'Movilidad': 'Calentamiento', 'Flexibilidad': 'Flexibilidad' };
+
+// Nombres antiguos de versiones anteriores -> nombre actual (para no perder los registros ya guardados)
 const TIPOS_ANTIGUOS = {
   'Calent.': 'Calent. (8-12)', 'Aprox.': 'Aprox. (3-5)',
   'Hpf.RIR.3': 'Hpf.RIR.3 (8-12)', 'Hpf.RIR.2': 'Hpf.RIR.2 (8-12)',
@@ -51,21 +62,25 @@ actualizaRed();
 
 // ---------- Utilidades ----------
 function rellenar(select, lista, primera) {
+  select.textContent = '';
   if (primera) select.add(new Option(primera, ''));
   lista.forEach(v => select.add(new Option(v, v)));
 }
 function rellenarNumeros(select, maximo) {
   for (let i = 1; i <= maximo; i++) select.add(new Option(String(i), String(i)));
 }
-rellenar($('filtro-grupo'), GRUPOS, 'Todos los grupos');
-rellenar($('f-grupo'), GRUPOS);
+const TODAS_LAS_ZONAS = [...new Set([].concat(GRUPOS, ZONAS_MOVILIDAD, ZONAS_FLEXIBILIDAD))];
+rellenar($('filtro-familia'), FAMILIAS, 'Todas las familias');
+rellenar($('filtro-grupo'), TODAS_LAS_ZONAS, 'Todos los grupos y zonas');
+rellenar($('f-familia'), FAMILIAS);
 rellenar($('f-carga'), CARGAS);
-rellenar($('r-tipo'), TIPOS_SERIE);
 rellenarNumeros($('p-semanas'), MAX_SEMANAS);
 
 function quitaTildes(t) { return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
 function fechaBonita(f) { const p = f.split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : f; }
 function ejercicioPorId(id) { return ejercicios.find(e => e.id === id); }
+function familiaDe(e) { return FAMILIAS.includes(e && e.familia) ? e.familia : 'Muscular'; }
+function descripcionEj(e) { return familiaDe(e) + ' · ' + e.grupo + (e.carga ? ' · ' + e.carga : ''); }
 function crear(tag, clase, texto) {
   const el = document.createElement(tag);
   if (clase) el.className = clase;
@@ -93,6 +108,11 @@ async function cargar() {
     ejercicios = await BD.todos();
     registros = await BD.todosRegistros();
     planes = await BD.todosPlanes();
+    // Los ejercicios antiguos (sin familia) pasan a Muscular, una sola vez
+    if (ejercicios.some(e => !FAMILIAS.includes(e.familia))) {
+      ejercicios.forEach(e => { if (!FAMILIAS.includes(e.familia)) e.familia = 'Muscular'; });
+      await BD.reemplazarTodos(ejercicios);
+    }
     // Renombra una sola vez los tipos de serie antiguos de los registros ya guardados
     if (registros.some(r => TIPOS_ANTIGUOS[r.tipo])) {
       registros.forEach(r => { r.tipo = tipoActual(r.tipo); });
@@ -111,9 +131,10 @@ function pintarLista() {
   const lista = $('lista-ejercicios');
   lista.textContent = '';
   const texto = quitaTildes($('buscador').value.trim());
+  const familia = $('filtro-familia').value;
   const grupo = $('filtro-grupo').value;
   const visibles = ejercicios
-    .filter(e => (!grupo || e.grupo === grupo) && quitaTildes(e.nombre).includes(texto))
+    .filter(e => (!familia || familiaDe(e) === familia) && (!grupo || e.grupo === grupo) && quitaTildes(e.nombre).includes(texto))
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 
   if (visibles.length === 0) {
@@ -125,7 +146,9 @@ function pintarLista() {
   visibles.forEach(e => {
     const t = crear('div', 'tarjeta');
     t.appendChild(crear('p', 'ej-nombre', e.nombre));
-    t.appendChild(etiquetas([[e.grupo, true], [e.carga, false]]));
+    const et = [[e.grupo, true], [familiaDe(e), false]];
+    if (e.carga) et.push([e.carga, false]);
+    t.appendChild(etiquetas(et));
     if (e.notas) t.appendChild(crear('div', 'ej-notas', e.notas));
     const ac = crear('div', 'acciones');
     ac.append(
@@ -138,12 +161,23 @@ function pintarLista() {
   });
 }
 
+// Ajusta el formulario según la familia: lista de grupos o zonas y tipo de carga
+function ajustarFormularioFamilia(grupoElegido) {
+  const familia = $('f-familia').value || 'Muscular';
+  $('etiqueta-grupo').textContent = familia === 'Muscular' ? 'Grupo muscular' : 'Zona';
+  rellenar($('f-grupo'), ZONAS[familia]);
+  $('f-grupo').value = ZONAS[familia].includes(grupoElegido) ? grupoElegido : ZONAS[familia][0];
+  $('f-carga-label').style.display = familia === 'Muscular' ? '' : 'none';
+}
+$('f-familia').addEventListener('change', () => ajustarFormularioFamilia(null));
+
 function abrirFormulario(ej) {
   editandoId = ej ? ej.id : null;
   $('titulo-form').textContent = ej ? 'Editar ejercicio' : 'Nuevo ejercicio';
   $('f-nombre').value = ej ? ej.nombre : '';
-  $('f-grupo').value = ej ? ej.grupo : GRUPOS[0];
-  $('f-carga').value = ej ? ej.carga : CARGAS[0];
+  $('f-familia').value = ej ? familiaDe(ej) : FAMILIAS[0];
+  ajustarFormularioFamilia(ej ? ej.grupo : null);
+  $('f-carga').value = ej && ej.carga ? ej.carga : CARGAS[0];
   $('f-notas').value = ej ? (ej.notas || '') : '';
   $('modal').classList.remove('oculto');
   $('f-nombre').focus();
@@ -156,8 +190,19 @@ $('formulario').addEventListener('submit', async ev => {
   ev.preventDefault();
   const nombre = $('f-nombre').value.trim();
   if (!nombre) return;
-  const datos = { nombre, grupo: $('f-grupo').value, carga: $('f-carga').value, notas: $('f-notas').value.trim() };
-  if (editandoId !== null) datos.id = editandoId;
+  const familia = $('f-familia').value;
+  const datos = {
+    nombre, familia, grupo: $('f-grupo').value,
+    carga: familia === 'Muscular' ? $('f-carga').value : '',
+    notas: $('f-notas').value.trim()
+  };
+  if (editandoId !== null) {
+    datos.id = editandoId;
+    const anterior = ejercicioPorId(editandoId);
+    const tieneSeries = registrosDeEjercicio(editandoId).length > 0;
+    if (anterior && familiaDe(anterior) !== familia && tieneSeries &&
+        !confirm('Vas a cambiar la familia de "' + nombre + '".\n\nSus series ya guardadas se conservan, pero conservarán su tipo de serie anterior.\n\n¿Continuar?')) return;
+  }
   try { await BD.guardar(datos); } catch (err) { alert('No se pudo guardar el ejercicio.'); return; }
   cerrarFormulario();
   await cargar();
@@ -171,6 +216,7 @@ async function borrarEjercicio(e) {
   await cargar();
 }
 $('buscador').addEventListener('input', pintarLista);
+$('filtro-familia').addEventListener('change', pintarLista);
 $('filtro-grupo').addEventListener('change', pintarLista);
 
 // ---------- Lista de planes ----------
@@ -359,7 +405,7 @@ function rellenarSelectEjercicios() {
   }
   select.disabled = false;
   $('btn-anadir-ejercicio').disabled = false;
-  disponibles.forEach(e => select.add(new Option(e.nombre, e.id)));
+  disponibles.forEach(e => select.add(new Option(e.nombre + ' (' + familiaDe(e) + ')', e.id)));
 }
 
 function resumenUltimo(id) {
@@ -384,7 +430,7 @@ function pintarEjerciciosDia() {
     const fila = crear('div', 'tarjeta-interna');
     fila.appendChild(crear('p', 'ultimo-titulo', (pos + 1) + '. ' + (ej ? ej.nombre : 'Ejercicio borrado')));
     if (ej) {
-      fila.appendChild(crear('p', 'ej-notas', ej.grupo + ' · ' + ej.carga));
+      fila.appendChild(crear('p', 'ej-notas', descripcionEj(ej)));
       fila.appendChild(crear('p', 'resumen-ultimo', resumenUltimo(id)));
       const reg = crear('div', 'acciones');
       reg.appendChild(boton('Registrar series', 'principal', () => abrirEjercicio(ej, true)));
@@ -485,14 +531,16 @@ function abrirEjercicio(ej, desdeDia) {
   ejercicioAbierto = ej;
   ejercicioDesdeDia = !!(desdeDia && diaAbierto);
   editandoRegistroId = null;
+  const familia = familiaDe(ej);
   $('titulo-ejercicio').textContent = ej.nombre;
   const contexto = ejercicioDesdeDia ? planAbierto.nombre + ' · ' + etiquetaDia() + ' · ' : '';
-  $('info-ejercicio').textContent = contexto + ej.grupo + ' · ' + ej.carga + (ej.notas ? ' · ' + ej.notas : '');
+  $('info-ejercicio').textContent = contexto + descripcionEj(ej) + (ej.notas ? ' · ' + ej.notas : '');
+  rellenar($('r-tipo'), TIPOS_SERIE_POR_FAMILIA[familia]);
   $('r-fecha').value = new Date().toLocaleDateString('sv-SE');
   $('r-peso').value = '';
   $('r-reps').value = '';
   $('r-notas').value = '';
-  $('r-tipo').value = TIPO_POR_DEFECTO;
+  $('r-tipo').value = TIPO_POR_DEFECTO[familia];
   $('mensaje-registro').textContent = '';
   $('btn-guardar-registro').textContent = 'Guardar serie';
   $('btn-cerrar-ejercicio').textContent = ejercicioDesdeDia ? 'Volver al día' : 'Cerrar';
@@ -545,11 +593,14 @@ $('formulario-registro').addEventListener('submit', async ev => {
 
 function editarRegistro(r) {
   editandoRegistroId = r.id;
+  const tipo = tipoActual(r.tipo);
+  // Si la serie tiene un tipo de otra familia, se añade a la lista para no perderlo
+  if (![...$('r-tipo').options].some(o => o.value === tipo)) $('r-tipo').add(new Option(tipo, tipo));
   $('r-fecha').value = r.fecha;
   $('r-serie').value = r.serie;
   $('r-peso').value = r.peso === null || r.peso === undefined ? '' : r.peso;
   $('r-reps').value = r.reps;
-  $('r-tipo').value = tipoActual(r.tipo);
+  $('r-tipo').value = tipo;
   $('r-notas').value = r.notas || '';
   $('btn-guardar-registro').textContent = 'Guardar cambios';
   $('mensaje-registro').textContent = 'Editando la serie ' + r.serie + ' del ' + fechaBonita(r.fecha) + '.';
