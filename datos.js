@@ -1,4 +1,4 @@
-// APP GYM v1.0 - Exportar e importar datos
+// APP GYM v1.1 - Exportar e importar datos
 const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 function fechaHoy() { return new Date().toLocaleDateString('sv-SE'); }
 function mensaje(texto, error) {
@@ -17,16 +17,25 @@ function descargar(nombre, contenido, tipo) {
 $('btn-datos').onclick = () => { mensaje(''); $('modal-datos').classList.remove('oculto'); };
 $('btn-cerrar-datos').onclick = () => $('modal-datos').classList.add('oculto');
 
-// Deja un plan importado con la estructura correcta (tipo de plan y notas incluidos)
+// Deja un plan importado con la estructura correcta (tipo de plan, notas y categorías incluidos)
 function limpiarPlan(p) {
   if (!p || typeof p.nombre !== 'string' || !Array.isArray(p.semanas)) return null;
   const semanas = p.semanas.map(s => ({
     notas: String((s && s.notas) || ''),
-    dias: (s && Array.isArray(s.dias) ? s.dias : []).map(d => ({
-      tipo: TIPOS_DIA.includes(d && d.tipo) ? d.tipo : TIPOS_DIA[0],
-      notas: String((d && d.notas) || ''),
-      ejercicios: Array.isArray(d && d.ejercicios) ? d.ejercicios.filter(Number.isInteger) : []
-    }))
+    dias: (s && Array.isArray(s.dias) ? s.dias : []).map(d => {
+      const ids = Array.isArray(d && d.ejercicios) ? d.ejercicios.filter(Number.isInteger) : [];
+      const categorias = {};
+      if (d && d.categorias && typeof d.categorias === 'object') {
+        Object.keys(d.categorias).forEach(k => {
+          if (ids.includes(Number(k)) && CATEGORIAS.includes(d.categorias[k])) categorias[k] = d.categorias[k];
+        });
+      }
+      return {
+        tipo: TIPOS_DIA.includes(d && d.tipo) ? d.tipo : TIPOS_DIA[0],
+        notas: String((d && d.notas) || ''),
+        ejercicios: ids, categorias
+      };
+    })
   }));
   const o = {
     nombre: p.nombre.trim() || 'Entrenamiento',
@@ -42,7 +51,7 @@ $('btn-exp-json').onclick = async () => {
   const ej = await BD.todos();
   const reg = await BD.todosRegistros();
   const pl = await BD.todosPlanes();
-  const copia = { app: 'APP GYM', formato: 6, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl };
+  const copia = { app: 'APP GYM', formato: 7, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl };
   descargar('app-gym-copia-' + fechaHoy() + '.json', JSON.stringify(copia, null, 2), 'application/json');
   mensaje('Copia exportada: ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + pl.length + ' entrenamientos.\nBusca el archivo en Descargas.');
 };

@@ -1,6 +1,8 @@
-// APP GYM v1.0 - Segundos en series, tipo de plan y notas por semana y día
+// APP GYM v1.1 - Categoría de cada ejercicio dentro del día y radar pentagonal del plan
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
+// Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
+const CATEGORIAS = ['Pot.-Plio', 'Isométrico', 'Resistencia', 'Hipertrófica', 'Fuerza Máxima'];
 const GRUPOS = ['Bíceps','Espalda alta','Espalda dorsal','Pecho','Hombro','Hombro posterior','Trapecios','Tríceps','Gemelo','Sóleo','Cuádriceps','Isquiotibial','Glúteo','Grupo mixto pierna'];
 const ZONAS_MOVILIDAD = ['Tobillo','Rodilla','Cadera','Espalda','Hombro','Codo','Cuello','Grupo mixto'];
 const ZONAS_FLEXIBILIDAD = ['Gemelos','Cuádriceps','Abductor','Aductor','Glúteo','Espalda','Bíceps','Tríceps','Hombro','Pecho','Cuello'];
@@ -84,6 +86,7 @@ function ejercicioPorId(id) { return ejercicios.find(e => e.id === id); }
 function familiaDe(e) { return FAMILIAS.includes(e && e.familia) ? e.familia : 'Muscular'; }
 function tipoPlanDe(p) { return TIPOS_PLAN.includes(p && p.tipo) ? p.tipo : 'Muscular'; }
 function descripcionEj(e) { return familiaDe(e) + ' · ' + e.grupo + (e.carga ? ' · ' + e.carga : ''); }
+function categoriaDe(dia, id) { const c = dia.categorias && dia.categorias[id]; return CATEGORIAS.includes(c) ? c : ''; }
 function crear(tag, clase, texto) {
   const el = document.createElement(tag);
   if (clase) el.className = clase;
@@ -101,8 +104,14 @@ function etiquetas(lista) {
   lista.forEach(([txt, ac]) => et.appendChild(crear('span', 'etiqueta' + (ac ? ' acento' : ''), txt)));
   return et;
 }
-function nombresEjercicios(ids) {
-  return ids.map(id => { const ej = ejercicioPorId(id); return ej ? ej.nombre : 'Ejercicio borrado'; });
+// Nombres de los ejercicios de un día, con su categoría si la tienen
+function nombresDia(dia) {
+  return dia.ejercicios.map(id => {
+    const ej = ejercicioPorId(id);
+    if (!ej) return 'Ejercicio borrado';
+    const cat = familiaDe(ej) === 'Muscular' ? categoriaDe(dia, id) : '';
+    return ej.nombre + (cat ? ' (' + cat + ')' : '');
+  });
 }
 function totalDias(plan) { return plan.semanas.reduce((t, s) => t + s.dias.length, 0); }
 
@@ -119,7 +128,6 @@ async function cargar() {
       registros.forEach(r => { r.tipo = tipoActual(r.tipo); });
       await BD.reemplazarTodosRegistros(registros);
     }
-    // Los planes anteriores a la v1.0 pasan a tipo Muscular y reciben campos de notas vacíos
     if (planes.some(p => !TIPOS_PLAN.includes(p.tipo))) {
       planes.forEach(p => {
         if (!TIPOS_PLAN.includes(p.tipo)) p.tipo = 'Muscular';
@@ -298,7 +306,7 @@ $('formulario-plan').addEventListener('submit', async ev => {
     const viejos = antiguas[i] ? antiguas[i].dias : [];
     const dias = [];
     for (let j = 0; j < diasForm[i]; j++) {
-      dias.push(viejos[j] || { tipo: TIPOS_DIA[0], notas: '', ejercicios: [] });
+      dias.push(viejos[j] || { tipo: TIPOS_DIA[0], notas: '', ejercicios: [], categorias: {} });
     }
     viejos.slice(diasForm[i]).forEach(d => { diasQuitados++; ejerciciosQuitados += d.ejercicios.length; });
     semanas.push({ notas: antiguas[i] && antiguas[i].notas ? antiguas[i].notas : '', dias });
@@ -319,6 +327,88 @@ $('formulario-plan').addEventListener('submit', async ev => {
   }
 });
 
+// ---------- Radar del plan ----------
+// Cuenta los ejercicios del plan: cada aparición en un día cuenta una vez
+function calcularEstadisticasPlan(plan) {
+  const conteo = {};
+  CATEGORIAS.forEach(c => { conteo[c] = 0; });
+  let sinCategoria = 0, movilidad = 0, flexibilidad = 0;
+  plan.semanas.forEach(sem => sem.dias.forEach(dia => dia.ejercicios.forEach(id => {
+    const ej = ejercicioPorId(id);
+    if (!ej) return;
+    const fam = familiaDe(ej);
+    if (fam === 'Movilidad') movilidad++;
+    else if (fam === 'Flexibilidad') flexibilidad++;
+    else {
+      const cat = categoriaDe(dia, id);
+      if (cat) conteo[cat]++; else sinCategoria++;
+    }
+  })));
+  const total = CATEGORIAS.reduce((t, c) => t + conteo[c], 0);
+  return { conteo, total, sinCategoria, movilidad, flexibilidad };
+}
+
+const NS_SVG = 'http://www.w3.org/2000/svg';
+function elSvg(tag, atributos) {
+  const el = document.createElementNS(NS_SVG, tag);
+  Object.keys(atributos || {}).forEach(k => el.setAttribute(k, atributos[k]));
+  return el;
+}
+
+// Dibuja el pentágono de fondo y el polígono relleno encima. La escala llega hasta el grupo con más ejercicios.
+function dibujarRadar(est) {
+  const n = CATEGORIAS.length;
+  const cx = 180, cy = 160, R = 105;
+  const maximo = Math.max(1, ...CATEGORIAS.map(c => est.conteo[c]));
+  const punto = (i, radio) => {
+    const ang = -Math.PI / 2 + i * 2 * Math.PI / n;
+    return [cx + radio * Math.cos(ang), cy + radio * Math.sin(ang)];
+  };
+  const puntos = radio => CATEGORIAS.map((c, i) => punto(i, radio).map(v => v.toFixed(1)).join(',')).join(' ');
+
+  const svg = elSvg('svg', { viewBox: '0 0 360 330', class: 'radar', role: 'img', 'aria-label': 'Radar de categorías del plan' });
+  for (let nivel = 1; nivel <= 4; nivel++) {
+    svg.appendChild(elSvg('polygon', { points: puntos(R * nivel / 4), fill: 'none', stroke: '#3a3a40', 'stroke-width': '1' }));
+  }
+  CATEGORIAS.forEach((c, i) => {
+    const [x, y] = punto(i, R);
+    svg.appendChild(elSvg('line', { x1: cx, y1: cy, x2: x.toFixed(1), y2: y.toFixed(1), stroke: '#3a3a40', 'stroke-width': '1' }));
+  });
+  if (est.total > 0) {
+    const datos = CATEGORIAS.map((c, i) => punto(i, R * est.conteo[c] / maximo).map(v => v.toFixed(1)).join(',')).join(' ');
+    svg.appendChild(elSvg('polygon', { points: datos, fill: 'rgba(74,222,128,0.35)', stroke: '#4ade80', 'stroke-width': '2' }));
+  }
+  CATEGORIAS.forEach((c, i) => {
+    const [x, y] = punto(i, R + 22);
+    const ancla = x < cx - 8 ? 'end' : (x > cx + 8 ? 'start' : 'middle');
+    const t = elSvg('text', { x: x.toFixed(1), y: (y + 4).toFixed(1), 'text-anchor': ancla, fill: '#f2f2f3', 'font-size': '12' });
+    t.textContent = c + ' (' + est.conteo[c] + ')';
+    svg.appendChild(t);
+  });
+  return svg;
+}
+
+function pintarEstadisticas() {
+  const zona = $('estadisticas-plan');
+  zona.textContent = '';
+  if (!planAbierto) return;
+  const est = calcularEstadisticasPlan(planAbierto);
+  zona.appendChild(crear('p', 'ultimo-titulo', 'Estadísticas del plan'));
+  zona.appendChild(crear('p', 'ej-notas', 'Ejercicios musculares por categoría, sumando todos los días del plan.'));
+  zona.appendChild(dibujarRadar(est));
+  if (est.total === 0) {
+    zona.appendChild(crear('p', 'suave', 'Elige la categoría de cada ejercicio muscular dentro de sus días para ver el radar.'));
+  }
+  CATEGORIAS.forEach(c => {
+    const pct = est.total ? Math.round(est.conteo[c] * 100 / est.total) : 0;
+    zona.appendChild(crear('p', 'fila-estadistica', c + ': ' + est.conteo[c] + ' ejercicio(s) · ' + pct + ' %'));
+  });
+  if (est.sinCategoria > 0) {
+    zona.appendChild(crear('p', 'suave', 'Sin categoría (no cuentan en el radar): ' + est.sinCategoria));
+  }
+  zona.appendChild(crear('p', 'fila-estadistica', 'Movilidad: ' + est.movilidad + ' ejercicio(s) · Flexibilidad: ' + est.flexibilidad + ' ejercicio(s)'));
+}
+
 // ---------- Ver un plan ----------
 function abrirPlan(p) {
   planAbierto = p;
@@ -335,7 +425,6 @@ function pintarPlan() {
   p.semanas.forEach((sem, s) => {
     zona.appendChild(crear('h3', 'titulo-semana', 'Semana ' + (s + 1)));
 
-    // Notas de la semana: se guardan al salir del cuadro de texto
     const notasSemana = document.createElement('textarea');
     notasSemana.rows = 2;
     notasSemana.className = 'nota-plan';
@@ -357,7 +446,7 @@ function pintarPlan() {
       t.appendChild(sel);
       if (dia.notas) t.appendChild(crear('p', 'nota-dia', 'Nota: ' + dia.notas));
       t.appendChild(crear('p', 'ej-notas', dia.ejercicios.length
-        ? nombresEjercicios(dia.ejercicios).join(' · ')
+        ? nombresDia(dia).join(' · ')
         : 'Sin ejercicios todavía.'));
       const ac = crear('div', 'acciones');
       ac.appendChild(boton('Abrir día', 'principal', () => abrirDia(s, d)));
@@ -365,6 +454,7 @@ function pintarPlan() {
       zona.appendChild(t);
     });
   });
+  pintarEstadisticas();
 }
 
 async function guardarPlanActual(repintar) {
@@ -379,7 +469,7 @@ $('btn-editar-plan').onclick = () => abrirFormularioPlan(planAbierto);
 
 $('btn-duplicar-plan').onclick = async () => {
   if (!planAbierto) return;
-  if (!confirm('¿Duplicar "' + planAbierto.nombre + '"? Se creará una copia con todas sus semanas, días, notas y ejercicios.')) return;
+  if (!confirm('¿Duplicar "' + planAbierto.nombre + '"? Se creará una copia con todas sus semanas, días, notas, categorías y ejercicios.')) return;
   const copia = JSON.parse(JSON.stringify(planAbierto));
   delete copia.id;
   copia.nombre = planAbierto.nombre + ' (copia)';
@@ -417,7 +507,6 @@ function abrirDia(s, d) {
   $('modal-dia').classList.remove('oculto');
 }
 
-// Las notas del día se guardan al salir del cuadro de texto
 $('dia-notas').addEventListener('change', async () => {
   if (!diaAbierto) return;
   diaActual().notas = $('dia-notas').value.trim();
@@ -440,7 +529,6 @@ function rellenarSelectEjercicios() {
   disponibles.forEach(e => select.add(new Option(e.nombre + ' (' + familiaDe(e) + ')', e.id)));
 }
 
-// Texto de una serie: "80 kg × 8 reps" o "30 s" (si va por tiempo)
 function esfuerzoTexto(r) {
   const hayPeso = !(r.peso === null || r.peso === undefined || r.peso === '');
   const peso = hayPeso ? r.peso + ' kg' : null;
@@ -461,7 +549,8 @@ function resumenUltimo(id) {
 function pintarEjerciciosDia() {
   const zona = $('lista-ejercicios-dia');
   zona.textContent = '';
-  const lista = diaActual().ejercicios;
+  const dia = diaActual();
+  const lista = dia.ejercicios;
   if (!lista.length) {
     zona.appendChild(crear('p', 'suave', 'Todavía no has añadido ejercicios a este día.'));
     return;
@@ -472,6 +561,21 @@ function pintarEjerciciosDia() {
     fila.appendChild(crear('p', 'ultimo-titulo', (pos + 1) + '. ' + (ej ? ej.nombre : 'Ejercicio borrado')));
     if (ej) {
       fila.appendChild(crear('p', 'ej-notas', descripcionEj(ej)));
+      if (familiaDe(ej) === 'Muscular') {
+        // Categoría con la que se hace este ejercicio en este día (alimenta el radar del plan)
+        const etiqueta = crear('label', 'categoria-dia', 'Categoría en este día');
+        const sel = document.createElement('select');
+        rellenar(sel, CATEGORIAS, 'Sin categoría');
+        sel.value = categoriaDe(dia, id);
+        sel.onchange = async () => {
+          const d = diaActual();
+          if (!d.categorias) d.categorias = {};
+          if (sel.value) d.categorias[id] = sel.value; else delete d.categorias[id];
+          await guardarPlanActual(false);
+        };
+        etiqueta.appendChild(sel);
+        fila.appendChild(etiqueta);
+      }
       fila.appendChild(crear('p', 'resumen-ultimo', resumenUltimo(id)));
       const reg = crear('div', 'acciones');
       reg.appendChild(boton('Registrar series', 'principal', () => abrirEjercicio(ej, true)));
@@ -510,7 +614,10 @@ async function moverEjercicio(pos, cambio) {
 }
 
 async function quitarEjercicioDia(pos) {
-  diaActual().ejercicios.splice(pos, 1);
+  const d = diaActual();
+  const id = d.ejercicios[pos];
+  d.ejercicios.splice(pos, 1);
+  if (d.categorias) delete d.categorias[id];
   await guardarYPintarDia();
 }
 
@@ -526,7 +633,6 @@ function textoSerie(r) {
   return 'Serie ' + r.serie + ': ' + esfuerzoTexto(r) + ' · ' + r.tipo + (r.notas ? ' · ' + r.notas : '');
 }
 
-// Según la familia y el tipo de serie, se pide tiempo (segundos) o repeticiones
 function modoTiempo() {
   return !!ejercicioAbierto && (familiaDe(ejercicioAbierto) === 'Flexibilidad' || $('r-tipo').value === 'Isométrico');
 }

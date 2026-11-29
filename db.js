@@ -75,7 +75,7 @@ const BD = {
     });
   },
 
-  // Planes: { id, nombre, tipo, notas, semanas: [ { notas, dias: [ { tipo, notas, ejercicios: [ids] } ] } ] }
+  // Planes: { id, nombre, tipo, notas, semanas: [ { notas, dias: [ { tipo, notas, ejercicios: [ids], categorias: { id: categoría } } ] } ] }
   todosPlanes() { return this._op('planes', 'readonly', s => s.getAll()); },
   guardarPlan(p) { return this._op('planes', 'readwrite', s => s.put(p)); },
   borrarPlan(id) { return this._op('planes', 'readwrite', s => s.delete(id)); },
@@ -89,6 +89,7 @@ const BD = {
         const plan = cursor.value;
         (plan.semanas || []).forEach(sem => (sem.dias || []).forEach(dia => {
           dia.ejercicios = (dia.ejercicios || []).filter(id => id !== ejercicioId);
+          if (dia.categorias) delete dia.categorias[ejercicioId];
         }));
         cursor.update(plan);
         cursor.continue();
