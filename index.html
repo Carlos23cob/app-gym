@@ -34,7 +34,7 @@
   </section>
 
   <p class="version" id="estado-red"></p>
-  <p class="version">APP GYM v0.9 · Familias de ejercicio</p>
+  <p class="version">APP GYM v1.0 · Segundos, tipo de plan y notas</p>
 </main>
 
 <nav class="navegacion">
@@ -75,12 +75,15 @@
     <label>Nombre del entrenamiento
       <input id="p-nombre" type="text" required maxlength="60" placeholder="Ej: Hipertrofia 2 semanas">
     </label>
+    <label>Tipo de plan
+      <select id="p-tipo" required></select>
+    </label>
     <label>Número de semanas
       <select id="p-semanas" required></select>
     </label>
     <p class="suave">Días de entreno de cada semana</p>
     <div id="p-dias-semanas"></div>
-    <label>Notas (opcional)
+    <label>Notas del plan (opcional)
       <textarea id="p-notas" rows="3" placeholder="Ej: al acabar la semana 2 vuelvo a la semana 1"></textarea>
     </label>
     <div class="fila-botones">
@@ -107,11 +110,14 @@
   </div>
 </div>
 
-<!-- Ver un día: ejercicios -->
+<!-- Ver un día: ejercicios y notas -->
 <div id="modal-dia" class="modal oculto">
   <div class="formulario">
     <h3 id="titulo-dia">Día</h3>
     <p id="info-dia" class="suave"></p>
+    <label>Notas de este día
+      <textarea id="dia-notas" rows="3" placeholder="Ej: empezar con movilidad de hombro"></textarea>
+    </label>
     <h4>Ejercicios del día</h4>
     <div id="lista-ejercicios-dia"></div>
     <div class="tarjeta-interna">
@@ -137,14 +143,17 @@
       <label>Número de serie
         <input id="r-serie" type="number" min="1" step="1" required>
       </label>
-      <label>Peso en kg (opcional)
-        <input id="r-peso" type="number" min="0" step="0.5" placeholder="Déjalo vacío para peso corporal o gomas">
-      </label>
-      <label>Repeticiones
-        <input id="r-reps" type="number" min="1" step="1" required>
-      </label>
       <label>Tipo de serie
         <select id="r-tipo" required></select>
+      </label>
+      <label id="r-peso-label">Peso en kg (opcional)
+        <input id="r-peso" type="number" min="0" step="0.5" placeholder="Déjalo vacío para peso corporal o gomas">
+      </label>
+      <label id="r-reps-label">Repeticiones
+        <input id="r-reps" type="number" min="1" step="1">
+      </label>
+      <label id="r-seg-label">Tiempo en segundos
+        <input id="r-seg" type="number" min="1" step="1" placeholder="Ej: 30">
       </label>
       <label>Notas (opcional)
         <input id="r-notas" type="text" maxlength="120" placeholder="Ej: pausa 2 segundos">

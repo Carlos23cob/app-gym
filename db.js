@@ -75,7 +75,7 @@ const BD = {
     });
   },
 
-  // Planes: { id, nombre, notas, semanas: [ { dias: [ { tipo, ejercicios: [ids] } ] } ] }
+  // Planes: { id, nombre, tipo, notas, semanas: [ { notas, dias: [ { tipo, notas, ejercicios: [ids] } ] } ] }
   todosPlanes() { return this._op('planes', 'readonly', s => s.getAll()); },
   guardarPlan(p) { return this._op('planes', 'readwrite', s => s.put(p)); },
   borrarPlan(id) { return this._op('planes', 'readwrite', s => s.delete(id)); },

@@ -26,6 +26,8 @@ h4{margin:18px 0 10px}
 #btn-nuevo,#btn-nuevo-plan{width:100%;margin-bottom:12px}
 input,select,textarea{width:100%;min-height:48px;padding:10px 12px;border-radius:10px;border:1px solid var(--borde);background:#101012;color:var(--texto);font-size:1rem;font-family:inherit}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--acento);outline-offset:0}
+textarea.nota-plan{min-height:60px;margin-bottom:10px;font-size:.95rem}
+.nota-dia{color:var(--texto);font-size:.92rem;background:#181a1c;border-left:3px solid var(--gris);padding:8px 10px;border-radius:6px;white-space:pre-wrap}
 .filtros{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 .filtros input{flex:1 1 100%}.filtros select{flex:1 1 150px}
 .ej-nombre{font-size:1.1rem;font-weight:700;margin:0 0 6px}

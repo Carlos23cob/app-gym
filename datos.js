@@ -1,4 +1,4 @@
-// APP GYM v0.9 - Exportar e importar datos
+// APP GYM v1.0 - Exportar e importar datos
 const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 function fechaHoy() { return new Date().toLocaleDateString('sv-SE'); }
 function mensaje(texto, error) {
@@ -17,15 +17,22 @@ function descargar(nombre, contenido, tipo) {
 $('btn-datos').onclick = () => { mensaje(''); $('modal-datos').classList.remove('oculto'); };
 $('btn-cerrar-datos').onclick = () => $('modal-datos').classList.add('oculto');
 
+// Deja un plan importado con la estructura correcta (tipo de plan y notas incluidos)
 function limpiarPlan(p) {
   if (!p || typeof p.nombre !== 'string' || !Array.isArray(p.semanas)) return null;
   const semanas = p.semanas.map(s => ({
+    notas: String((s && s.notas) || ''),
     dias: (s && Array.isArray(s.dias) ? s.dias : []).map(d => ({
       tipo: TIPOS_DIA.includes(d && d.tipo) ? d.tipo : TIPOS_DIA[0],
+      notas: String((d && d.notas) || ''),
       ejercicios: Array.isArray(d && d.ejercicios) ? d.ejercicios.filter(Number.isInteger) : []
     }))
   }));
-  const o = { nombre: p.nombre.trim() || 'Entrenamiento', notas: String(p.notas || ''), semanas };
+  const o = {
+    nombre: p.nombre.trim() || 'Entrenamiento',
+    tipo: TIPOS_PLAN.includes(p.tipo) ? p.tipo : 'Muscular',
+    notas: String(p.notas || ''), semanas
+  };
   if (Number.isInteger(p.id)) o.id = p.id;
   return o;
 }
@@ -35,7 +42,7 @@ $('btn-exp-json').onclick = async () => {
   const ej = await BD.todos();
   const reg = await BD.todosRegistros();
   const pl = await BD.todosPlanes();
-  const copia = { app: 'APP GYM', formato: 5, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl };
+  const copia = { app: 'APP GYM', formato: 6, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl };
   descargar('app-gym-copia-' + fechaHoy() + '.json', JSON.stringify(copia, null, 2), 'application/json');
   mensaje('Copia exportada: ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + pl.length + ' entrenamientos.\nBusca el archivo en Descargas.');
 };
@@ -48,7 +55,6 @@ $('archivo-json').onchange = async ev => {
   try {
     const datos = JSON.parse(await archivo.text());
     if (datos.app !== 'APP GYM' || !Array.isArray(datos.ejercicios)) throw new Error('formato');
-    // Las copias antiguas no tienen familia: esos ejercicios pasan a Muscular
     const ej = datos.ejercicios
       .filter(e => e && typeof e.nombre === 'string' && e.nombre.trim())
       .map(e => {
@@ -92,8 +98,9 @@ $('btn-exp-csv-registros').onclick = async () => {
   const reg = (await BD.todosRegistros()).sort((a, b) => b.fecha.localeCompare(a.fecha) || a.serie - b.serie);
   if (!reg.length) { mensaje('Todavía no hay registros para exportar.', true); return; }
   const nombres = new Map(ej.map(e => [e.id, e.nombre]));
-  const filas = [['fecha', 'ejercicio', 'serie', 'peso_kg', 'repeticiones', 'tipo_serie', 'notas']];
-  reg.forEach(r => filas.push([r.fecha, nombres.get(r.ejercicioId) || 'Ejercicio borrado', r.serie, r.peso === null || r.peso === undefined ? '' : r.peso, r.reps, r.tipo, r.notas || '']));
+  const vacio = v => (v === null || v === undefined ? '' : v);
+  const filas = [['fecha', 'ejercicio', 'serie', 'peso_kg', 'repeticiones', 'segundos', 'tipo_serie', 'notas']];
+  reg.forEach(r => filas.push([r.fecha, nombres.get(r.ejercicioId) || 'Ejercicio borrado', r.serie, vacio(r.peso), vacio(r.reps), vacio(r.segundos), r.tipo, r.notas || '']));
   descargar('app-gym-registros-' + fechaHoy() + '.csv', '\ufeff' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
   mensaje('CSV de registros exportado: ' + reg.length + ' series.');
 };
@@ -137,7 +144,6 @@ $('archivo-csv').onchange = async ev => {
     const nuevos = []; let repetidos = 0, invalidos = 0;
     filas.slice(1).forEach(f => {
       const nombre = (f[iN] || '').trim();
-      // Sin columna familia (CSV antiguo) o vacía: Muscular
       const familia = iF >= 0 && (f[iF] || '').trim() ? familias.get(norm(f[iF])) : 'Muscular';
       if (!nombre || !familia) { invalidos++; return; }
       const grupo = ZONAS[familia].find(z => norm(z) === norm(f[iG]));

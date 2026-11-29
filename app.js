@@ -1,5 +1,6 @@
-// APP GYM v0.9 - Familias de ejercicio (Muscular, Movilidad, Flexibilidad), registros y planes
+// APP GYM v1.0 - Segundos en series, tipo de plan y notas por semana y día
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
+const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const GRUPOS = ['Bíceps','Espalda alta','Espalda dorsal','Pecho','Hombro','Hombro posterior','Trapecios','Tríceps','Gemelo','Sóleo','Cuádriceps','Isquiotibial','Glúteo','Grupo mixto pierna'];
 const ZONAS_MOVILIDAD = ['Tobillo','Rodilla','Cadera','Espalda','Hombro','Codo','Cuello','Grupo mixto'];
 const ZONAS_FLEXIBILIDAD = ['Gemelos','Cuádriceps','Abductor','Aductor','Glúteo','Espalda','Bíceps','Tríceps','Hombro','Pecho','Cuello'];
@@ -74,12 +75,14 @@ rellenar($('filtro-familia'), FAMILIAS, 'Todas las familias');
 rellenar($('filtro-grupo'), TODAS_LAS_ZONAS, 'Todos los grupos y zonas');
 rellenar($('f-familia'), FAMILIAS);
 rellenar($('f-carga'), CARGAS);
+rellenar($('p-tipo'), TIPOS_PLAN);
 rellenarNumeros($('p-semanas'), MAX_SEMANAS);
 
 function quitaTildes(t) { return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
 function fechaBonita(f) { const p = f.split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : f; }
 function ejercicioPorId(id) { return ejercicios.find(e => e.id === id); }
 function familiaDe(e) { return FAMILIAS.includes(e && e.familia) ? e.familia : 'Muscular'; }
+function tipoPlanDe(p) { return TIPOS_PLAN.includes(p && p.tipo) ? p.tipo : 'Muscular'; }
 function descripcionEj(e) { return familiaDe(e) + ' · ' + e.grupo + (e.carga ? ' · ' + e.carga : ''); }
 function crear(tag, clase, texto) {
   const el = document.createElement(tag);
@@ -108,15 +111,21 @@ async function cargar() {
     ejercicios = await BD.todos();
     registros = await BD.todosRegistros();
     planes = await BD.todosPlanes();
-    // Los ejercicios antiguos (sin familia) pasan a Muscular, una sola vez
     if (ejercicios.some(e => !FAMILIAS.includes(e.familia))) {
       ejercicios.forEach(e => { if (!FAMILIAS.includes(e.familia)) e.familia = 'Muscular'; });
       await BD.reemplazarTodos(ejercicios);
     }
-    // Renombra una sola vez los tipos de serie antiguos de los registros ya guardados
     if (registros.some(r => TIPOS_ANTIGUOS[r.tipo])) {
       registros.forEach(r => { r.tipo = tipoActual(r.tipo); });
       await BD.reemplazarTodosRegistros(registros);
+    }
+    // Los planes anteriores a la v1.0 pasan a tipo Muscular y reciben campos de notas vacíos
+    if (planes.some(p => !TIPOS_PLAN.includes(p.tipo))) {
+      planes.forEach(p => {
+        if (!TIPOS_PLAN.includes(p.tipo)) p.tipo = 'Muscular';
+        p.semanas.forEach(s => { if (typeof s.notas !== 'string') s.notas = ''; s.dias.forEach(d => { if (typeof d.notas !== 'string') d.notas = ''; }); });
+      });
+      await BD.reemplazarTodosPlanes(planes);
     }
   } catch (err) {
     alert('No se pudo abrir la base de datos de este navegador.');
@@ -161,7 +170,6 @@ function pintarLista() {
   });
 }
 
-// Ajusta el formulario según la familia: lista de grupos o zonas y tipo de carga
 function ajustarFormularioFamilia(grupoElegido) {
   const familia = $('f-familia').value || 'Muscular';
   $('etiqueta-grupo').textContent = familia === 'Muscular' ? 'Grupo muscular' : 'Zona';
@@ -231,7 +239,8 @@ function pintarPlanes() {
     const t = crear('div', 'tarjeta');
     t.appendChild(crear('p', 'ej-nombre', p.nombre));
     t.appendChild(etiquetas([
-      [p.semanas.length + (p.semanas.length === 1 ? ' semana' : ' semanas'), true],
+      [tipoPlanDe(p), true],
+      [p.semanas.length + (p.semanas.length === 1 ? ' semana' : ' semanas'), false],
       [totalDias(p) + (totalDias(p) === 1 ? ' día' : ' días'), false]
     ]));
     if (p.notas) t.appendChild(crear('p', 'ej-notas', p.notas));
@@ -263,8 +272,9 @@ $('p-semanas').addEventListener('change', pintarDiasSemanas);
 
 function abrirFormularioPlan(plan) {
   planEditando = plan || null;
-  $('titulo-plan-form').textContent = plan ? 'Editar semanas y días' : 'Nuevo entrenamiento';
+  $('titulo-plan-form').textContent = plan ? 'Editar plan, semanas y días' : 'Nuevo entrenamiento';
   $('p-nombre').value = plan ? plan.nombre : '';
+  $('p-tipo').value = plan ? tipoPlanDe(plan) : TIPOS_PLAN[0];
   $('p-notas').value = plan ? (plan.notas || '') : '';
   diasForm = plan ? plan.semanas.map(s => s.dias.length) : [3, 3];
   $('p-semanas').value = String(plan ? plan.semanas.length : 2);
@@ -288,16 +298,16 @@ $('formulario-plan').addEventListener('submit', async ev => {
     const viejos = antiguas[i] ? antiguas[i].dias : [];
     const dias = [];
     for (let j = 0; j < diasForm[i]; j++) {
-      dias.push(viejos[j] || { tipo: TIPOS_DIA[0], ejercicios: [] });
+      dias.push(viejos[j] || { tipo: TIPOS_DIA[0], notas: '', ejercicios: [] });
     }
     viejos.slice(diasForm[i]).forEach(d => { diasQuitados++; ejerciciosQuitados += d.ejercicios.length; });
-    semanas.push({ dias });
+    semanas.push({ notas: antiguas[i] && antiguas[i].notas ? antiguas[i].notas : '', dias });
   }
   antiguas.slice(nSemanas).forEach(s => s.dias.forEach(d => { diasQuitados++; ejerciciosQuitados += d.ejercicios.length; }));
 
   if (diasQuitados > 0 && !confirm('Se quitarán ' + diasQuitados + ' día(s) y ' + ejerciciosQuitados + ' ejercicio(s) asignados a ellos del plan.\n\nTus ejercicios y registros no se borran.\n\n¿Continuar?')) return;
 
-  const plan = { nombre, notas: $('p-notas').value.trim(), semanas };
+  const plan = { nombre, tipo: $('p-tipo').value, notas: $('p-notas').value.trim(), semanas };
   if (planEditando) plan.id = planEditando.id;
   try { await BD.guardarPlan(plan); } catch (err) { alert('No se pudo guardar el entrenamiento.'); return; }
   $('modal-plan-form').classList.add('oculto');
@@ -319,11 +329,24 @@ function abrirPlan(p) {
 function pintarPlan() {
   const p = planAbierto;
   $('titulo-plan').textContent = p.nombre;
-  $('info-plan').textContent = p.semanas.length + ' semana(s) · ' + totalDias(p) + ' día(s)' + (p.notas ? ' · ' + p.notas : '');
+  $('info-plan').textContent = tipoPlanDe(p) + ' · ' + p.semanas.length + ' semana(s) · ' + totalDias(p) + ' día(s)' + (p.notas ? ' · ' + p.notas : '');
   const zona = $('contenido-plan');
   zona.textContent = '';
   p.semanas.forEach((sem, s) => {
     zona.appendChild(crear('h3', 'titulo-semana', 'Semana ' + (s + 1)));
+
+    // Notas de la semana: se guardan al salir del cuadro de texto
+    const notasSemana = document.createElement('textarea');
+    notasSemana.rows = 2;
+    notasSemana.className = 'nota-plan';
+    notasSemana.placeholder = 'Notas de la semana ' + (s + 1) + ' (opcional)';
+    notasSemana.value = sem.notas || '';
+    notasSemana.onchange = async () => {
+      planAbierto.semanas[s].notas = notasSemana.value.trim();
+      await guardarPlanActual(false);
+    };
+    zona.appendChild(notasSemana);
+
     sem.dias.forEach((dia, d) => {
       const t = crear('div', 'tarjeta-interna');
       t.appendChild(crear('p', 'ultimo-titulo', 'Día ' + (d + 1)));
@@ -332,6 +355,7 @@ function pintarPlan() {
       sel.value = dia.tipo;
       sel.onchange = async () => { planAbierto.semanas[s].dias[d].tipo = sel.value; await guardarPlanActual(false); };
       t.appendChild(sel);
+      if (dia.notas) t.appendChild(crear('p', 'nota-dia', 'Nota: ' + dia.notas));
       t.appendChild(crear('p', 'ej-notas', dia.ejercicios.length
         ? nombresEjercicios(dia.ejercicios).join(' · ')
         : 'Sin ejercicios todavía.'));
@@ -355,7 +379,7 @@ $('btn-editar-plan').onclick = () => abrirFormularioPlan(planAbierto);
 
 $('btn-duplicar-plan').onclick = async () => {
   if (!planAbierto) return;
-  if (!confirm('¿Duplicar "' + planAbierto.nombre + '"? Se creará una copia con todas sus semanas, días y ejercicios.')) return;
+  if (!confirm('¿Duplicar "' + planAbierto.nombre + '"? Se creará una copia con todas sus semanas, días, notas y ejercicios.')) return;
   const copia = JSON.parse(JSON.stringify(planAbierto));
   delete copia.id;
   copia.nombre = planAbierto.nombre + ' (copia)';
@@ -387,10 +411,18 @@ function abrirDia(s, d) {
   diaAbierto = { s, d };
   $('titulo-dia').textContent = etiquetaDia();
   $('info-dia').textContent = planAbierto.nombre + ' · ' + diaActual().tipo;
+  $('dia-notas').value = diaActual().notas || '';
   rellenarSelectEjercicios();
   pintarEjerciciosDia();
   $('modal-dia').classList.remove('oculto');
 }
+
+// Las notas del día se guardan al salir del cuadro de texto
+$('dia-notas').addEventListener('change', async () => {
+  if (!diaAbierto) return;
+  diaActual().notas = $('dia-notas').value.trim();
+  await guardarPlanActual(false);
+});
 
 function rellenarSelectEjercicios() {
   const select = $('select-ejercicio-dia');
@@ -408,13 +440,22 @@ function rellenarSelectEjercicios() {
   disponibles.forEach(e => select.add(new Option(e.nombre + ' (' + familiaDe(e) + ')', e.id)));
 }
 
+// Texto de una serie: "80 kg × 8 reps" o "30 s" (si va por tiempo)
+function esfuerzoTexto(r) {
+  const hayPeso = !(r.peso === null || r.peso === undefined || r.peso === '');
+  const peso = hayPeso ? r.peso + ' kg' : null;
+  if (r.segundos !== null && r.segundos !== undefined && r.segundos !== '') {
+    return (peso ? peso + ' · ' : '') + r.segundos + ' s';
+  }
+  return (peso || 'Sin peso') + ' × ' + r.reps + ' reps';
+}
+
 function resumenUltimo(id) {
   const del = registrosDeEjercicio(id);
   if (!del.length) return 'Sin registros todavía.';
   const fecha = del.map(r => r.fecha).sort().reverse()[0];
   const series = del.filter(r => r.fecha === fecha).sort((a, b) => a.serie - b.serie);
-  return 'Último (' + fechaBonita(fecha) + '): ' + series.map(r =>
-    (r.peso === null || r.peso === undefined || r.peso === '' ? 'sin peso' : r.peso + ' kg') + ' × ' + r.reps + ' (' + r.tipo + ')').join(' · ');
+  return 'Último (' + fechaBonita(fecha) + '): ' + series.map(r => esfuerzoTexto(r) + ' (' + r.tipo + ')').join(' · ');
 }
 
 function pintarEjerciciosDia() {
@@ -482,8 +523,23 @@ $('btn-cerrar-dia').onclick = () => {
 // ---------- Ficha del ejercicio y registros ----------
 function registrosDeEjercicio(id) { return registros.filter(r => r.ejercicioId === id); }
 function textoSerie(r) {
-  return 'Serie ' + r.serie + ': ' + (r.peso === null || r.peso === undefined || r.peso === '' ? 'Sin peso' : r.peso + ' kg') + ' × ' + r.reps + ' reps · ' + r.tipo + (r.notas ? ' · ' + r.notas : '');
+  return 'Serie ' + r.serie + ': ' + esfuerzoTexto(r) + ' · ' + r.tipo + (r.notas ? ' · ' + r.notas : '');
 }
+
+// Según la familia y el tipo de serie, se pide tiempo (segundos) o repeticiones
+function modoTiempo() {
+  return !!ejercicioAbierto && (familiaDe(ejercicioAbierto) === 'Flexibilidad' || $('r-tipo').value === 'Isométrico');
+}
+function ajustarCamposRegistro() {
+  const tiempo = modoTiempo();
+  const flexibilidad = ejercicioAbierto && familiaDe(ejercicioAbierto) === 'Flexibilidad';
+  $('r-reps-label').style.display = tiempo ? 'none' : '';
+  $('r-seg-label').style.display = tiempo ? '' : 'none';
+  $('r-peso-label').style.display = flexibilidad ? 'none' : '';
+  $('r-reps').required = !tiempo;
+  $('r-seg').required = tiempo;
+}
+$('r-tipo').addEventListener('change', ajustarCamposRegistro);
 
 function pintarUltimoRegistro() {
   const zona = $('ultimo-registro');
@@ -539,12 +595,14 @@ function abrirEjercicio(ej, desdeDia) {
   $('r-fecha').value = new Date().toLocaleDateString('sv-SE');
   $('r-peso').value = '';
   $('r-reps').value = '';
+  $('r-seg').value = '';
   $('r-notas').value = '';
   $('r-tipo').value = TIPO_POR_DEFECTO[familia];
   $('mensaje-registro').textContent = '';
   $('btn-guardar-registro').textContent = 'Guardar serie';
   $('btn-cerrar-ejercicio').textContent = ejercicioDesdeDia ? 'Volver al día' : 'Cerrar';
   $('r-serie').value = siguienteSerie();
+  ajustarCamposRegistro();
   pintarUltimoRegistro();
   pintarHistorial();
   $('modal-ejercicio').classList.remove('oculto');
@@ -566,11 +624,16 @@ $('r-fecha').addEventListener('change', () => {
 $('formulario-registro').addEventListener('submit', async ev => {
   ev.preventDefault();
   if (!ejercicioAbierto) return;
+  const tiempo = modoTiempo();
   const pesoTexto = $('r-peso').value.trim();
+  const flexibilidad = familiaDe(ejercicioAbierto) === 'Flexibilidad';
   const registro = {
     ejercicioId: ejercicioAbierto.id, fecha: $('r-fecha').value,
-    serie: Number($('r-serie').value), peso: pesoTexto === '' ? null : Number(pesoTexto),
-    reps: Number($('r-reps').value), tipo: $('r-tipo').value, notas: $('r-notas').value.trim()
+    serie: Number($('r-serie').value),
+    peso: (flexibilidad || pesoTexto === '') ? null : Number(pesoTexto),
+    reps: tiempo ? null : Number($('r-reps').value),
+    segundos: tiempo ? Number($('r-seg').value) : null,
+    tipo: $('r-tipo').value, notas: $('r-notas').value.trim()
   };
   if (editandoRegistroId !== null) registro.id = editandoRegistroId;
   try { await BD.guardarRegistro(registro); } catch (err) {
@@ -587,6 +650,7 @@ $('formulario-registro').addEventListener('submit', async ev => {
   pintarHistorial();
   $('r-peso').value = '';
   $('r-reps').value = '';
+  $('r-seg').value = '';
   $('r-notas').value = '';
   $('r-serie').value = siguienteSerie();
 });
@@ -594,14 +658,15 @@ $('formulario-registro').addEventListener('submit', async ev => {
 function editarRegistro(r) {
   editandoRegistroId = r.id;
   const tipo = tipoActual(r.tipo);
-  // Si la serie tiene un tipo de otra familia, se añade a la lista para no perderlo
   if (![...$('r-tipo').options].some(o => o.value === tipo)) $('r-tipo').add(new Option(tipo, tipo));
   $('r-fecha').value = r.fecha;
   $('r-serie').value = r.serie;
-  $('r-peso').value = r.peso === null || r.peso === undefined ? '' : r.peso;
-  $('r-reps').value = r.reps;
   $('r-tipo').value = tipo;
+  $('r-peso').value = r.peso === null || r.peso === undefined ? '' : r.peso;
+  $('r-reps').value = r.reps === null || r.reps === undefined ? '' : r.reps;
+  $('r-seg').value = r.segundos === null || r.segundos === undefined ? '' : r.segundos;
   $('r-notas').value = r.notas || '';
+  ajustarCamposRegistro();
   $('btn-guardar-registro').textContent = 'Guardar cambios';
   $('mensaje-registro').textContent = 'Editando la serie ' + r.serie + ' del ' + fechaBonita(r.fecha) + '.';
   $('mensaje-registro').className = 'mensaje';
