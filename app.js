@@ -1,11 +1,14 @@
-// APP GYM - Pestañas y gestión de ejercicios
-
+// APP GYM v0.4 - Ejercicios y registros de series
 const GRUPOS = ['Bíceps','Espalda alta','Espalda dorsal','Pecho','Hombro','Hombro posterior','Trapecios','Tríceps','Gemelo','Sóleo','Cuádriceps','Isquiotibial','Glúteo','Grupo mixto pierna'];
 const CARGAS = ['Barra','Mancuerna','Máquina','Polea','Peso corporal','Gomas'];
+const TIPOS_SERIE = ['Calent.','Hpf.RIR.3','Hpf.RIR.2','Hpf.RIR.1','Hpf.RIR.0','Fallo','Drop-set'];
 
 const $ = id => document.getElementById(id);
 let ejercicios = [];
+let registros = [];
 let editandoId = null;
+let ejercicioAbierto = null;
+let editandoRegistroId = null;
 
 // ---------- Pestañas ----------
 const pestanas = document.querySelectorAll('.pestana');
@@ -33,6 +36,7 @@ function rellenar(select, lista, primera) {
 rellenar($('filtro-grupo'), GRUPOS, 'Todos los grupos');
 rellenar($('f-grupo'), GRUPOS);
 rellenar($('f-carga'), CARGAS);
+rellenar($('r-tipo'), TIPOS_SERIE);
 
 // ---------- Lista de ejercicios ----------
 function quitaTildes(t) {
@@ -87,6 +91,10 @@ function pintarLista() {
 
     const ac = document.createElement('div');
     ac.className = 'acciones';
+    const ba = document.createElement('button');
+    ba.className = 'boton principal';
+    ba.textContent = 'Abrir';
+    ba.onclick = () => abrirEjercicio(e);
     const be = document.createElement('button');
     be.className = 'boton';
     be.textContent = 'Editar';
@@ -95,7 +103,7 @@ function pintarLista() {
     bb.className = 'boton peligro';
     bb.textContent = 'Borrar';
     bb.onclick = () => borrarEjercicio(e);
-    ac.append(be, bb);
+    ac.append(ba, be, bb);
     t.appendChild(ac);
 
     lista.appendChild(t);
@@ -105,14 +113,16 @@ function pintarLista() {
 async function cargar() {
   try {
     ejercicios = await BD.todos();
+    registros = await BD.todosRegistros();
   } catch (err) {
     alert('No se pudo abrir la base de datos de este navegador.');
     ejercicios = [];
+    registros = [];
   }
   pintarLista();
 }
 
-// ---------- Formulario ----------
+// ---------- Formulario de ejercicio ----------
 function abrirFormulario(ej) {
   editandoId = ej ? ej.id : null;
   $('titulo-form').textContent = ej ? 'Editar ejercicio' : 'Nuevo ejercicio';
@@ -150,13 +160,196 @@ $('formulario').addEventListener('submit', async ev => {
 });
 
 async function borrarEjercicio(e) {
-  if (!confirm('¿Borrar el ejercicio "' + e.nombre + '"? Esta acción no se puede deshacer.')) return;
+  if (!confirm('¿Borrar el ejercicio "' + e.nombre + '"?\n\nTambién se borrarán sus registros de series. Esta acción no se puede deshacer.')) return;
   await BD.borrar(e.id);
+  await BD.borrarRegistrosDeEjercicio(e.id);
   await cargar();
 }
 
 $('buscador').addEventListener('input', pintarLista);
 $('filtro-grupo').addEventListener('change', pintarLista);
+
+// ---------- Ficha del ejercicio ----------
+function fechaBonita(f) {
+  const partes = f.split('-');
+  return partes.length === 3 ? partes[2] + '/' + partes[1] + '/' + partes[0] : f;
+}
+
+function registrosDeEjercicio(id) {
+  return registros.filter(r => r.ejercicioId === id);
+}
+
+function pintarUltimoRegistro() {
+  const zona = $('ultimo-registro');
+  zona.textContent = '';
+  const delEjercicio = registrosDeEjercicio(ejercicioAbierto.id);
+  const fechas = [...new Set(delEjercicio.map(r => r.fecha))].sort().reverse();
+
+  if (!fechas.length) {
+    zona.innerHTML = '<p class="suave">Todavía no has registrado series de este ejercicio.</p>';
+    return;
+  }
+
+  const ultimaFecha = fechas[0];
+  const series = delEjercicio.filter(r => r.fecha === ultimaFecha).sort((a, b) => a.serie - b.serie);
+  const titulo = document.createElement('p');
+  titulo.className = 'ultimo-titulo';
+  titulo.textContent = 'Último registro: ' + fechaBonita(ultimaFecha);
+  zona.appendChild(titulo);
+
+  series.forEach(r => {
+    const linea = document.createElement('p');
+    linea.className = 'serie-linea';
+    linea.textContent = 'Serie ' + r.serie + ': ' + (r.peso === null || r.peso === '' ? 'Sin peso' : r.peso + ' kg') + ' × ' + r.reps + ' reps · ' + r.tipo + (r.notas ? ' · ' + r.notas : '');
+    zona.appendChild(linea);
+  });
+}
+
+function pintarHistorial() {
+  const zona = $('historial-registros');
+  zona.textContent = '';
+  const delEjercicio = registrosDeEjercicio(ejercicioAbierto.id);
+  const fechas = [...new Set(delEjercicio.map(r => r.fecha))].sort().reverse();
+
+  if (!fechas.length) {
+    zona.innerHTML = '<p class="suave">Aún no hay historial.</p>';
+    return;
+  }
+
+  fechas.forEach(f => {
+    const grupo = document.createElement('div');
+    grupo.className = 'tarjeta-interna';
+
+    const titulo = document.createElement('p');
+    titulo.className = 'ultimo-titulo';
+    titulo.textContent = fechaBonita(f);
+    grupo.appendChild(titulo);
+
+    delEjercicio.filter(r => r.fecha === f).sort((a, b) => a.serie - b.serie).forEach(r => {
+      const fila = document.createElement('div');
+      fila.className = 'fila-registro';
+
+      const texto = document.createElement('p');
+      texto.className = 'serie-linea';
+      texto.textContent = 'Serie ' + r.serie + ': ' + (r.peso === null || r.peso === '' ? 'Sin peso' : r.peso + ' kg') + ' × ' + r.reps + ' reps · ' + r.tipo + (r.notas ? ' · ' + r.notas : '');
+      fila.appendChild(texto);
+
+      const botones = document.createElement('div');
+      botones.className = 'acciones';
+      const editar = document.createElement('button');
+      editar.className = 'boton';
+      editar.textContent = 'Editar';
+      editar.onclick = () => editarRegistro(r);
+      const borrar = document.createElement('button');
+      borrar.className = 'boton peligro';
+      borrar.textContent = 'Borrar';
+      borrar.onclick = () => borrarRegistro(r);
+      botones.append(editar, borrar);
+      fila.appendChild(botones);
+
+      grupo.appendChild(fila);
+    });
+
+    zona.appendChild(grupo);
+  });
+}
+
+function abrirEjercicio(ej) {
+  ejercicioAbierto = ej;
+  editandoRegistroId = null;
+  $('titulo-ejercicio').textContent = ej.nombre;
+  $('info-ejercicio').textContent = ej.grupo + ' · ' + ej.carga + (ej.notas ? ' · ' + ej.notas : '');
+  $('r-fecha').value = new Date().toLocaleDateString('sv-SE');
+  $('r-peso').value = '';
+  $('r-reps').value = '';
+  $('r-notas').value = '';
+  $('r-tipo').value = TIPOS_SERIE[1];
+  $('mensaje-registro').textContent = '';
+  $('btn-guardar-registro').textContent = 'Guardar serie';
+
+  const siguientes = registrosDeEjercicio(ej.id).filter(r => r.fecha === $('r-fecha').value);
+  $('r-serie').value = siguientes.length + 1;
+
+  pintarUltimoRegistro();
+  pintarHistorial();
+  $('modal-ejercicio').classList.remove('oculto');
+}
+
+$('btn-cerrar-ejercicio').onclick = () => {
+  $('modal-ejercicio').classList.add('oculto');
+  ejercicioAbierto = null;
+  editandoRegistroId = null;
+  cargar();
+};
+
+$('r-fecha').addEventListener('change', () => {
+  if (!ejercicioAbierto) return;
+  const siguientes = registrosDeEjercicio(ejercicioAbierto.id).filter(r => r.fecha === $('r-fecha').value);
+  $('r-serie').value = siguientes.length + 1;
+});
+
+$('formulario-registro').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  if (!ejercicioAbierto) return;
+
+  const pesoTexto = $('r-peso').value.trim();
+  const registro = {
+    ejercicioId: ejercicioAbierto.id,
+    fecha: $('r-fecha').value,
+    serie: Number($('r-serie').value),
+    peso: pesoTexto === '' ? null : Number(pesoTexto),
+    reps: Number($('r-reps').value),
+    tipo: $('r-tipo').value,
+    notas: $('r-notas').value.trim()
+  };
+
+  if (editandoRegistroId !== null) registro.id = editandoRegistroId;
+
+  try {
+    await BD.guardarRegistro(registro);
+  } catch (err) {
+    $('mensaje-registro').textContent = 'No se pudo guardar la serie.';
+    $('mensaje-registro').className = 'mensaje error';
+    return;
+  }
+
+  editandoRegistroId = null;
+  $('btn-guardar-registro').textContent = 'Guardar serie';
+  $('mensaje-registro').textContent = 'Serie guardada.';
+  $('mensaje-registro').className = 'mensaje';
+
+  registros = await BD.todosRegistros();
+  pintarUltimoRegistro();
+  pintarHistorial();
+
+  $('r-peso').value = '';
+  $('r-reps').value = '';
+  $('r-notas').value = '';
+  const siguientes = registrosDeEjercicio(ejercicioAbierto.id).filter(r => r.fecha === $('r-fecha').value);
+  $('r-serie').value = siguientes.length + 1;
+});
+
+function editarRegistro(r) {
+  editandoRegistroId = r.id;
+  $('r-fecha').value = r.fecha;
+  $('r-serie').value = r.serie;
+  $('r-peso').value = r.peso === null || r.peso === undefined ? '' : r.peso;
+  $('r-reps').value = r.reps;
+  $('r-tipo').value = r.tipo;
+  $('r-notas').value = r.notas || '';
+  $('btn-guardar-registro').textContent = 'Guardar cambios';
+  $('mensaje-registro').textContent = 'Editando la serie ' + r.serie + ' del ' + fechaBonita(r.fecha) + '.';
+  $('mensaje-registro').className = 'mensaje';
+  $('formulario-registro').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+async function borrarRegistro(r) {
+  if (!confirm('¿Borrar la serie ' + r.serie + ' del ' + fechaBonita(r.fecha) + '?\n\nEsta acción no se puede deshacer.')) return;
+  await BD.borrarRegistro(r.id);
+  registros = await BD.todosRegistros();
+  pintarUltimoRegistro();
+  pintarHistorial();
+}
 
 cargar();
 

@@ -1,9 +1,7 @@
-// APP GYM v0.3 - Exportar e importar datos (JSON, CSV y PDF)
-// Usa GRUPOS, CARGAS, ejercicios y cargar() que están en app.js
-
+// APP GYM v0.4 - Exportar e importar datos (JSON, CSV y PDF)
 const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-function fechaHoy() { return new Date().toLocaleDateString('sv-SE'); } // AAAA-MM-DD
+function fechaHoy() { return new Date().toLocaleDateString('sv-SE'); }
 
 function mensaje(texto, error) {
   const m = $('mensaje-datos');
@@ -20,16 +18,22 @@ function descargar(nombre, contenido, tipo) {
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-// ---------- Abrir y cerrar la ventana ----------
 $('btn-datos').onclick = () => { mensaje(''); $('modal-datos').classList.remove('oculto'); };
 $('btn-cerrar-datos').onclick = () => $('modal-datos').classList.add('oculto');
 
 // ---------- JSON ----------
 $('btn-exp-json').onclick = async () => {
-  const lista = await BD.todos();
-  const copia = { app: 'APP GYM', formato: 1, fecha: new Date().toISOString(), ejercicios: lista };
+  const ejercicios = await BD.todos();
+  const registros = await BD.todosRegistros();
+  const copia = {
+    app: 'APP GYM',
+    formato: 2,
+    fecha: new Date().toISOString(),
+    ejercicios,
+    registros
+  };
   descargar('app-gym-copia-' + fechaHoy() + '.json', JSON.stringify(copia, null, 2), 'application/json');
-  mensaje('Copia exportada: ' + lista.length + ' ejercicios.\nBusca el archivo en Descargas.');
+  mensaje('Copia exportada: ' + ejercicios.length + ' ejercicios y ' + registros.length + ' series.\nBusca el archivo en Descargas.');
 };
 
 $('btn-imp-json').onclick = () => $('archivo-json').click();
@@ -40,18 +44,24 @@ $('archivo-json').onchange = async ev => {
   try {
     const datos = JSON.parse(await archivo.text());
     if (datos.app !== 'APP GYM' || !Array.isArray(datos.ejercicios)) throw new Error('formato');
-    const limpios = datos.ejercicios
+
+    const ejercicios = datos.ejercicios
       .filter(e => e && typeof e.nombre === 'string' && e.nombre.trim())
       .map(e => {
         const o = { nombre: e.nombre.trim(), grupo: String(e.grupo || ''), carga: String(e.carga || ''), notas: String(e.notas || '') };
         if (Number.isInteger(e.id)) o.id = e.id;
         return o;
       });
-    const ok = confirm('ATENCIÓN: importar esta copia BORRARÁ los ejercicios actuales de este dispositivo y los sustituirá por los ' + limpios.length + ' del archivo.\n\n¿Continuar?');
+
+    const registros = Array.isArray(datos.registros) ? datos.registros.filter(r => r && Number.isInteger(r.ejercicioId)) : [];
+
+    const ok = confirm('ATENCIÓN: importar esta copia BORRARÁ los ejercicios y registros actuales de este dispositivo.\n\nSe importarán ' + ejercicios.length + ' ejercicios y ' + registros.length + ' series.\n\n¿Continuar?');
     if (!ok) { mensaje('Importación cancelada. No se ha cambiado nada.'); return; }
-    await BD.reemplazarTodos(limpios);
+
+    await BD.reemplazarTodos(ejercicios);
+    await BD.reemplazarTodosRegistros(registros);
     await cargar();
-    mensaje('Copia importada: ' + limpios.length + ' ejercicios.');
+    mensaje('Copia importada: ' + ejercicios.length + ' ejercicios y ' + registros.length + ' series.');
   } catch (e) {
     mensaje('El archivo no es una copia válida de APP GYM. No se ha cambiado nada.', true);
   }
@@ -64,13 +74,33 @@ $('btn-exp-csv').onclick = async () => {
   const lista = (await BD.todos()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const filas = [['nombre', 'grupo', 'carga', 'notas']];
   lista.forEach(e => filas.push([e.nombre, e.grupo, e.carga, e.notas || '']));
-  // Separador ; y marca UTF-8 para que Excel en español lo abra bien
   const texto = '\ufeff' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n');
   descargar('app-gym-ejercicios-' + fechaHoy() + '.csv', texto, 'text/csv;charset=utf-8');
-  mensaje('CSV exportado: ' + lista.length + ' ejercicios.');
+  mensaje('CSV de ejercicios exportado: ' + lista.length + ' ejercicios.');
 };
 
-// Lee un CSV (separado por ; o ,) y devuelve una lista de filas
+$('btn-exp-csv-registros').onclick = async () => {
+  const ejercicios = await BD.todos();
+  const registros = (await BD.todosRegistros()).sort((a, b) => b.fecha.localeCompare(a.fecha) || a.serie - b.serie);
+  if (!registros.length) { mensaje('Todavía no hay registros para exportar.', true); return; }
+
+  const nombreEjercicio = new Map(ejercicios.map(e => [e.id, e.nombre]));
+  const filas = [['fecha', 'ejercicio', 'serie', 'peso_kg', 'repeticiones', 'tipo_serie', 'notas']];
+  registros.forEach(r => filas.push([
+    r.fecha,
+    nombreEjercicio.get(r.ejercicioId) || 'Ejercicio borrado',
+    r.serie,
+    r.peso === null || r.peso === undefined ? '' : r.peso,
+    r.reps,
+    r.tipo,
+    r.notas || ''
+  ]));
+
+  const texto = '\ufeff' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n');
+  descargar('app-gym-registros-' + fechaHoy() + '.csv', texto, 'text/csv;charset=utf-8');
+  mensaje('CSV de registros exportado: ' + registros.length + ' series.');
+};
+
 function leerCSV(texto) {
   texto = texto.replace(/^\ufeff/, '');
   const primera = texto.split(/\r?\n/)[0] || '';
@@ -130,7 +160,7 @@ $('archivo-csv').onchange = async ev => {
   }
 };
 
-// ---------- PDF (con el menú de imprimir del navegador) ----------
+// ---------- PDF ----------
 $('btn-exp-pdf').onclick = async () => {
   const lista = (await BD.todos()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   if (lista.length === 0) { mensaje('No hay ejercicios para exportar.', true); return; }

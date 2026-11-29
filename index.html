@@ -35,7 +35,7 @@
   </section>
 
   <p class="version" id="estado-red"></p>
-  <p class="version">APP GYM v0.3 · Copias de datos</p>
+  <p class="version">APP GYM v0.4 · Registros de series</p>
 </main>
 
 <nav class="navegacion">
@@ -66,18 +66,63 @@
   </form>
 </div>
 
+<!-- Ficha e historial de un ejercicio -->
+<div id="modal-ejercicio" class="modal oculto">
+  <div class="formulario">
+    <h3 id="titulo-ejercicio">Ejercicio</h3>
+    <p id="info-ejercicio" class="suave"></p>
+
+    <div id="ultimo-registro" class="tarjeta-interna"></div>
+
+    <h4>Añadir serie</h4>
+    <form id="formulario-registro">
+      <label>Fecha
+        <input id="r-fecha" type="date" required>
+      </label>
+      <label>Número de serie
+        <input id="r-serie" type="number" min="1" step="1" required>
+      </label>
+      <label>Peso en kg (opcional)
+        <input id="r-peso" type="number" min="0" step="0.5" placeholder="Déjalo vacío para peso corporal o gomas">
+      </label>
+      <label>Repeticiones
+        <input id="r-reps" type="number" min="1" step="1" required>
+      </label>
+      <label>Tipo de serie
+        <select id="r-tipo" required></select>
+      </label>
+      <label>Notas (opcional)
+        <input id="r-notas" type="text" maxlength="120" placeholder="Ej: pausa 2 segundos">
+      </label>
+      <p id="mensaje-registro" class="mensaje"></p>
+      <div class="fila-botones">
+        <button type="button" id="btn-cancelar-registro" class="boton">Cancelar</button>
+        <button type="submit" id="btn-guardar-registro" class="boton principal">Guardar serie</button>
+      </div>
+    </form>
+
+    <h4>Historial</h4>
+    <div id="historial-registros"></div>
+
+    <button id="btn-cerrar-ejercicio" class="boton ancho">Cerrar</button>
+  </div>
+</div>
+
 <!-- Ventana de datos: exportar e importar -->
 <div id="modal-datos" class="modal oculto">
   <div class="formulario">
     <h3>Datos y copias</h3>
 
-    <p class="suave">Copia de seguridad completa (para pasar datos entre móvil y PC)</p>
+    <p class="suave">Copia de seguridad completa: ejercicios y registros</p>
     <button id="btn-exp-json" class="boton principal ancho">Exportar copia JSON</button>
     <button id="btn-imp-json" class="boton ancho">Importar copia JSON</button>
 
-    <p class="suave">Hoja de cálculo (Excel, Google Sheets)</p>
-    <button id="btn-exp-csv" class="boton ancho">Exportar CSV</button>
-    <button id="btn-imp-csv" class="boton ancho">Importar CSV</button>
+    <p class="suave">Ejercicios para Excel o Google Sheets</p>
+    <button id="btn-exp-csv" class="boton ancho">Exportar CSV de ejercicios</button>
+    <button id="btn-imp-csv" class="boton ancho">Importar CSV de ejercicios</button>
+
+    <p class="suave">Todas las series para Excel o Google Sheets</p>
+    <button id="btn-exp-csv-registros" class="boton ancho">Exportar CSV de registros</button>
 
     <p class="suave">Documento para leer o imprimir</p>
     <button id="btn-exp-pdf" class="boton ancho">Exportar PDF</button>

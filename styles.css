@@ -8,8 +8,10 @@ html,body{margin:0;background:var(--fondo);color:var(--texto);font-family:system
 .contenido{max-width:720px;margin:0 auto;padding:16px 16px 100px}
 .vista{display:none}.vista.activa{display:block}
 h2{font-size:1.2rem;margin:8px 0 14px}
+h4{margin:18px 0 10px}
 .tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:14px;padding:18px;margin-bottom:12px}
 .tarjeta p{margin:0 0 8px}
+.tarjeta-interna{background:#101012;border:1px solid var(--borde);border-radius:12px;padding:14px;margin-bottom:12px}
 .suave,.version{color:var(--gris);font-size:.9rem}
 .version{text-align:center;margin-top:24px}
 .navegacion{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--tarjeta);border-top:1px solid var(--borde);padding-bottom:env(safe-area-inset-bottom);z-index:5}
@@ -33,6 +35,11 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acento);outline-
 .ej-notas{color:var(--gris);font-size:.9rem;white-space:pre-wrap}
 .acciones{display:flex;gap:8px;margin-top:12px}
 .acciones .boton{flex:1;min-height:46px}
+
+.ultimo-titulo{font-weight:700;margin:0 0 8px}
+.serie-linea{margin:0 0 6px;color:var(--texto)}
+.fila-registro{border-bottom:1px solid var(--borde);padding-bottom:8px;margin-bottom:8px}
+.fila-registro:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
 
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;z-index:20}
 .modal.oculto{display:none}
