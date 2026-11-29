@@ -1,4 +1,4 @@
-// APP GYM v0.5.1 - Exportar e importar datos
+// APP GYM v0.6 - Exportar e importar datos
 const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 function fechaHoy() { return new Date().toLocaleDateString('sv-SE'); }
 function mensaje(texto, error) {
@@ -17,14 +17,28 @@ function descargar(nombre, contenido, tipo) {
 $('btn-datos').onclick = () => { mensaje(''); $('modal-datos').classList.remove('oculto'); };
 $('btn-cerrar-datos').onclick = () => $('modal-datos').classList.add('oculto');
 
+// Deja un plan importado con la estructura correcta
+function limpiarPlan(p) {
+  if (!p || typeof p.nombre !== 'string' || !Array.isArray(p.semanas)) return null;
+  const semanas = p.semanas.map(s => ({
+    dias: (s && Array.isArray(s.dias) ? s.dias : []).map(d => ({
+      tipo: TIPOS_DIA.includes(d && d.tipo) ? d.tipo : TIPOS_DIA[0],
+      ejercicios: Array.isArray(d && d.ejercicios) ? d.ejercicios.filter(Number.isInteger) : []
+    }))
+  }));
+  const o = { nombre: p.nombre.trim() || 'Entrenamiento', notas: String(p.notas || ''), semanas };
+  if (Number.isInteger(p.id)) o.id = p.id;
+  return o;
+}
+
 // ---------- JSON ----------
 $('btn-exp-json').onclick = async () => {
   const ej = await BD.todos();
   const reg = await BD.todosRegistros();
-  const ent = await BD.todosEntrenamientos();
-  const copia = { app: 'APP GYM', formato: 3, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, entrenamientos: ent };
+  const pl = await BD.todosPlanes();
+  const copia = { app: 'APP GYM', formato: 4, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl };
   descargar('app-gym-copia-' + fechaHoy() + '.json', JSON.stringify(copia, null, 2), 'application/json');
-  mensaje('Copia exportada: ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + ent.length + ' entrenamientos.\nBusca el archivo en Descargas.');
+  mensaje('Copia exportada: ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + pl.length + ' entrenamientos.\nBusca el archivo en Descargas.');
 };
 
 $('btn-imp-json').onclick = () => $('archivo-json').click();
@@ -43,16 +57,14 @@ $('archivo-json').onchange = async ev => {
         return o;
       });
     const reg = Array.isArray(datos.registros) ? datos.registros.filter(r => r && Number.isInteger(r.ejercicioId)) : [];
-    const ent = Array.isArray(datos.entrenamientos)
-      ? datos.entrenamientos.filter(e => e && typeof e.nombre === 'string').map(e => Object.assign({}, e, { ejercicios: Array.isArray(e.ejercicios) ? e.ejercicios : [] }))
-      : [];
-    const ok = confirm('ATENCIÓN: importar esta copia BORRARÁ los ejercicios, registros y entrenamientos actuales de este dispositivo.\n\nSe importarán ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + ent.length + ' entrenamientos.\n\n¿Continuar?');
+    const pl = Array.isArray(datos.planes) ? datos.planes.map(limpiarPlan).filter(Boolean) : [];
+    const ok = confirm('ATENCIÓN: importar esta copia BORRARÁ los ejercicios, registros y entrenamientos actuales de este dispositivo.\n\nSe importarán ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + pl.length + ' entrenamientos.\n\n¿Continuar?');
     if (!ok) { mensaje('Importación cancelada. No se ha cambiado nada.'); return; }
     await BD.reemplazarTodos(ej);
     await BD.reemplazarTodosRegistros(reg);
-    await BD.reemplazarTodosEntrenamientos(ent);
+    await BD.reemplazarTodosPlanes(pl);
     await cargar();
-    mensaje('Copia importada: ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + ent.length + ' entrenamientos.');
+    mensaje('Copia importada: ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + pl.length + ' entrenamientos.');
   } catch (e) {
     mensaje('El archivo no es una copia válida de APP GYM. No se ha cambiado nada.', true);
   }

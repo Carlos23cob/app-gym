@@ -1,9 +1,9 @@
 // Base de datos local (IndexedDB) de APP GYM
-// Guarda ejercicios, registros y entrenamientos dentro del navegador de este dispositivo.
+// Guarda ejercicios, registros y planes de entrenamiento dentro del navegador de este dispositivo.
 const BD = {
   abrir() {
     return new Promise((ok, fallo) => {
-      const p = indexedDB.open('app-gym', 3);
+      const p = indexedDB.open('app-gym', 4);
       p.onupgradeneeded = () => {
         const bd = p.result;
         if (!bd.objectStoreNames.contains('ejercicios')) {
@@ -14,8 +14,12 @@ const BD = {
           reg.createIndex('ejercicioId', 'ejercicioId');
           reg.createIndex('fecha', 'fecha');
         }
-        if (!bd.objectStoreNames.contains('entrenamientos')) {
-          bd.createObjectStore('entrenamientos', { keyPath: 'id', autoIncrement: true });
+        if (!bd.objectStoreNames.contains('planes')) {
+          bd.createObjectStore('planes', { keyPath: 'id', autoIncrement: true });
+        }
+        // Los entrenamientos sueltos de la v0.5 (solo pruebas) se descartan
+        if (bd.objectStoreNames.contains('entrenamientos')) {
+          bd.deleteObjectStore('entrenamientos');
         }
       };
       p.onblocked = () => alert('Cierra las otras pestañas o ventanas de APP GYM y recarga la página.');
@@ -72,22 +76,22 @@ const BD = {
     });
   },
 
-  // Entrenamientos
-  todosEntrenamientos() { return this._op('entrenamientos', 'readonly', s => s.getAll()); },
-  guardarEntreno(e) { return this._op('entrenamientos', 'readwrite', s => s.put(e)); },
-  borrarEntreno(id) { return this._op('entrenamientos', 'readwrite', s => s.delete(id)); },
-  reemplazarTodosEntrenamientos(lista) { return this._multi('entrenamientos', s => { s.clear(); lista.forEach(e => s.put(e)); }); },
-  quitarEjercicioDeEntrenamientos(ejercicioId) {
-    return this._multi('entrenamientos', s => {
+  // Planes: { id, nombre, notas, semanas: [ { dias: [ { tipo, ejercicios: [ids] } ] } ] }
+  todosPlanes() { return this._op('planes', 'readonly', s => s.getAll()); },
+  guardarPlan(p) { return this._op('planes', 'readwrite', s => s.put(p)); },
+  borrarPlan(id) { return this._op('planes', 'readwrite', s => s.delete(id)); },
+  reemplazarTodosPlanes(lista) { return this._multi('planes', s => { s.clear(); lista.forEach(p => s.put(p)); }); },
+  quitarEjercicioDePlanes(ejercicioId) {
+    return this._multi('planes', s => {
       const peticion = s.openCursor();
       peticion.onsuccess = () => {
         const cursor = peticion.result;
         if (!cursor) return;
-        const e = cursor.value;
-        if (Array.isArray(e.ejercicios) && e.ejercicios.includes(ejercicioId)) {
-          e.ejercicios = e.ejercicios.filter(id => id !== ejercicioId);
-          cursor.update(e);
-        }
+        const plan = cursor.value;
+        (plan.semanas || []).forEach(sem => (sem.dias || []).forEach(dia => {
+          dia.ejercicios = (dia.ejercicios || []).filter(id => id !== ejercicioId);
+        }));
+        cursor.update(plan);
         cursor.continue();
       };
     });

@@ -7,7 +7,7 @@ html,body{margin:0;background:var(--fondo);color:var(--texto);font-family:system
 .contenido{max-width:720px;margin:0 auto;padding:16px 16px 100px}
 .vista{display:none}.vista.activa{display:block}
 h2{font-size:1.2rem;margin:8px 0 14px}
-h3.titulo-semana{margin:18px 0 10px;font-size:1.05rem;color:var(--acento)}
+h3.titulo-semana{margin:20px 0 10px;font-size:1.05rem;color:var(--acento)}
 h4{margin:18px 0 10px}
 .tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:14px;padding:18px;margin-bottom:12px}
 .tarjeta p{margin:0 0 8px}
@@ -22,7 +22,7 @@ h4{margin:18px 0 10px}
 .boton.peligro{color:var(--peligro)}
 .boton.ancho{width:100%;display:block;margin-bottom:10px}
 .boton:disabled{opacity:.45;cursor:not-allowed}
-#btn-nuevo,#btn-nuevo-entreno{width:100%;margin-bottom:12px}
+#btn-nuevo,#btn-nuevo-plan{width:100%;margin-bottom:12px}
 input,select,textarea{width:100%;min-height:48px;padding:10px 12px;border-radius:10px;border:1px solid var(--borde);background:#101012;color:var(--texto);font-size:1rem;font-family:inherit}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--acento);outline-offset:0}
 .filtros{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
@@ -39,6 +39,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acento);outline-
 .fila-registro{border-bottom:1px solid var(--borde);padding-bottom:8px;margin-bottom:8px}
 .fila-registro:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;z-index:20}
+#modal-dia{z-index:25}
+#modal-plan-form{z-index:30}
 .modal.oculto{display:none}
 .formulario{width:100%;max-width:520px;background:var(--tarjeta);border:1px solid var(--borde);border-radius:16px;padding:20px;margin-top:20px}
 .formulario h3{margin:0 0 14px}

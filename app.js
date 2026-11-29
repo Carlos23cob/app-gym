@@ -1,21 +1,24 @@
-// APP GYM v0.5.1 - Ejercicios, registros y entrenamientos por semana y día
+// APP GYM v0.6 - Ejercicios, registros y planes de entrenamiento (semanas y días)
 const GRUPOS = ['Bíceps','Espalda alta','Espalda dorsal','Pecho','Hombro','Hombro posterior','Trapecios','Tríceps','Gemelo','Sóleo','Cuádriceps','Isquiotibial','Glúteo','Grupo mixto pierna'];
 const CARGAS = ['Barra','Mancuerna','Máquina','Polea','Peso corporal','Gomas'];
 const TIPOS_SERIE = ['Calent.','Aprox.','Hpf.RIR.3','Hpf.RIR.2','Hpf.RIR.1','Hpf.RIR.0','Fuerza Max.','Isométrico','Potencia','Fallo','Drop-set'];
-const TIPOS_ENTRENO = ['Full body','Empuje','Tirón','Pierna','Torso'];
-const SEMANAS = ['Semana 1','Semana 2','Semana 3','Semana 4','Semana 5','Semana 6'];
-const DIAS = ['Día 1','Día 2','Día 3','Día 4','Día 5','Día 6','Día 7'];
+const TIPOS_DIA = ['Full body','Empuje','Tirón','Pierna','Torso'];
+const MAX_SEMANAS = 12;
+const MAX_DIAS = 7;
 
 const $ = id => document.getElementById(id);
 let ejercicios = [];
 let registros = [];
-let entrenamientos = [];
+let planes = [];
 let editandoId = null;
 let ejercicioAbierto = null;
 let editandoRegistroId = null;
-let entrenoAbierto = null;
-let editandoEntrenoId = null;
+let planAbierto = null;
+let planEditando = null;
+let diaAbierto = null;
+let diasForm = [];
 
+// ---------- Pestañas ----------
 const pestanas = document.querySelectorAll('.pestana');
 const vistas = document.querySelectorAll('.vista');
 pestanas.forEach(p => p.addEventListener('click', () => {
@@ -32,20 +35,21 @@ window.addEventListener('online', actualizaRed);
 window.addEventListener('offline', actualizaRed);
 actualizaRed();
 
+// ---------- Utilidades ----------
 function rellenar(select, lista, primera) {
   if (primera) select.add(new Option(primera, ''));
   lista.forEach(v => select.add(new Option(v, v)));
+}
+function rellenarNumeros(select, maximo) {
+  for (let i = 1; i <= maximo; i++) select.add(new Option(String(i), String(i)));
 }
 rellenar($('filtro-grupo'), GRUPOS, 'Todos los grupos');
 rellenar($('f-grupo'), GRUPOS);
 rellenar($('f-carga'), CARGAS);
 rellenar($('r-tipo'), TIPOS_SERIE);
-rellenar($('e-tipo'), TIPOS_ENTRENO);
-rellenar($('e-semana'), SEMANAS);
-rellenar($('e-dia'), DIAS);
+rellenarNumeros($('p-semanas'), MAX_SEMANAS);
 
 function quitaTildes(t) { return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
-function numeroDe(texto) { const n = String(texto || '').match(/\d+/); return n ? Number(n[0]) : 0; }
 function fechaBonita(f) { const p = f.split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : f; }
 function ejercicioPorId(id) { return ejercicios.find(e => e.id === id); }
 function crear(tag, clase, texto) {
@@ -56,6 +60,7 @@ function crear(tag, clase, texto) {
 }
 function boton(texto, clase, accion) {
   const b = crear('button', 'boton' + (clase ? ' ' + clase : ''), texto);
+  b.type = 'button';
   b.onclick = accion;
   return b;
 }
@@ -63,6 +68,24 @@ function etiquetas(lista) {
   const et = crear('div', 'etiquetas');
   lista.forEach(([txt, ac]) => et.appendChild(crear('span', 'etiqueta' + (ac ? ' acento' : ''), txt)));
   return et;
+}
+function nombresEjercicios(ids) {
+  return ids.map(id => { const ej = ejercicioPorId(id); return ej ? ej.nombre : 'Ejercicio borrado'; });
+}
+function totalDias(plan) { return plan.semanas.reduce((t, s) => t + s.dias.length, 0); }
+
+// ---------- Carga ----------
+async function cargar() {
+  try {
+    ejercicios = await BD.todos();
+    registros = await BD.todosRegistros();
+    planes = await BD.todosPlanes();
+  } catch (err) {
+    alert('No se pudo abrir la base de datos de este navegador.');
+    ejercicios = []; registros = []; planes = [];
+  }
+  pintarLista();
+  pintarPlanes();
 }
 
 // ---------- Ejercicios ----------
@@ -81,7 +104,6 @@ function pintarLista() {
       : 'No hay ejercicios que coincidan con la búsqueda.'));
     return;
   }
-
   visibles.forEach(e => {
     const t = crear('div', 'tarjeta');
     t.appendChild(crear('p', 'ej-nombre', e.nombre));
@@ -96,19 +118,6 @@ function pintarLista() {
     t.appendChild(ac);
     lista.appendChild(t);
   });
-}
-
-async function cargar() {
-  try {
-    ejercicios = await BD.todos();
-    registros = await BD.todosRegistros();
-    entrenamientos = await BD.todosEntrenamientos();
-  } catch (err) {
-    alert('No se pudo abrir la base de datos de este navegador.');
-    ejercicios = []; registros = []; entrenamientos = [];
-  }
-  pintarLista();
-  pintarEntrenamientos();
 }
 
 function abrirFormulario(ej) {
@@ -140,101 +149,189 @@ async function borrarEjercicio(e) {
   if (!confirm('¿Borrar el ejercicio "' + e.nombre + '"?\n\nTambién se borrarán sus registros de series y desaparecerá de los entrenamientos. Esta acción no se puede deshacer.')) return;
   await BD.borrar(e.id);
   await BD.borrarRegistrosDeEjercicio(e.id);
-  await BD.quitarEjercicioDeEntrenamientos(e.id);
+  await BD.quitarEjercicioDePlanes(e.id);
   await cargar();
 }
 $('buscador').addEventListener('input', pintarLista);
 $('filtro-grupo').addEventListener('change', pintarLista);
 
-// ---------- Entrenamientos ----------
-function pintarEntrenamientos() {
-  const lista = $('lista-entrenamientos');
+// ---------- Lista de planes ----------
+function pintarPlanes() {
+  const lista = $('lista-planes');
   lista.textContent = '';
-  if (entrenamientos.length === 0) {
+  if (planes.length === 0) {
     lista.appendChild(crear('div', 'tarjeta suave', 'Todavía no hay entrenamientos. Pulsa "+ Nuevo entrenamiento".'));
     return;
   }
-  const ordenados = entrenamientos.slice().sort((a, b) =>
-    numeroDe(a.semana) - numeroDe(b.semana) || numeroDe(a.dia) - numeroDe(b.dia) || a.nombre.localeCompare(b.nombre, 'es'));
-
-  let semanaActual = null;
-  ordenados.forEach(e => {
-    if (e.semana !== semanaActual) {
-      semanaActual = e.semana;
-      lista.appendChild(crear('h3', 'titulo-semana', semanaActual));
-    }
+  planes.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).forEach(p => {
     const t = crear('div', 'tarjeta');
-    t.appendChild(crear('p', 'ej-nombre', e.nombre));
-    t.appendChild(etiquetas([[e.dia, true], [e.tipo, false]]));
-    const ids = Array.isArray(e.ejercicios) ? e.ejercicios : [];
-    t.appendChild(crear('p', 'ej-notas', ids.length
-      ? ids.map(id => { const ej = ejercicioPorId(id); return ej ? ej.nombre : 'Ejercicio borrado'; }).join(' · ')
-      : 'Sin ejercicios todavía.'));
-    if (e.notas) t.appendChild(crear('p', 'ej-notas', e.notas));
+    t.appendChild(crear('p', 'ej-nombre', p.nombre));
+    t.appendChild(etiquetas([
+      [p.semanas.length + (p.semanas.length === 1 ? ' semana' : ' semanas'), true],
+      [totalDias(p) + (totalDias(p) === 1 ? ' día' : ' días'), false]
+    ]));
+    if (p.notas) t.appendChild(crear('p', 'ej-notas', p.notas));
     const ac = crear('div', 'acciones');
-    ac.append(
-      boton('Abrir', 'principal', () => abrirEntreno(e)),
-      boton('Editar', '', () => abrirFormularioEntreno(e)),
-      boton('Borrar', 'peligro', () => borrarEntreno(e))
-    );
+    ac.append(boton('Abrir', 'principal', () => abrirPlan(p)));
     t.appendChild(ac);
     lista.appendChild(t);
   });
 }
 
-function abrirFormularioEntreno(e) {
-  editandoEntrenoId = e ? e.id : null;
-  $('titulo-entreno').textContent = e ? 'Editar entrenamiento' : 'Nuevo entrenamiento';
-  $('e-nombre').value = e ? e.nombre : '';
-  $('e-tipo').value = e ? e.tipo : TIPOS_ENTRENO[0];
-  $('e-semana').value = e ? e.semana : SEMANAS[0];
-  $('e-dia').value = e ? e.dia : DIAS[0];
-  $('e-notas').value = e ? (e.notas || '') : '';
-  $('modal-entreno').classList.remove('oculto');
-  $('e-nombre').focus();
-}
-$('btn-nuevo-entreno').onclick = () => abrirFormularioEntreno(null);
-$('btn-cancelar-entreno').onclick = () => $('modal-entreno').classList.add('oculto');
-
-$('formulario-entreno').addEventListener('submit', async ev => {
-  ev.preventDefault();
-  const datos = {
-    nombre: $('e-nombre').value.trim(), tipo: $('e-tipo').value,
-    semana: $('e-semana').value, dia: $('e-dia').value,
-    notas: $('e-notas').value.trim(), ejercicios: []
-  };
-  if (!datos.nombre) return;
-  if (editandoEntrenoId !== null) {
-    const anterior = entrenamientos.find(e => e.id === editandoEntrenoId);
-    datos.ejercicios = anterior && Array.isArray(anterior.ejercicios) ? anterior.ejercicios : [];
-    datos.id = editandoEntrenoId;
+// ---------- Crear o editar plan ----------
+function pintarDiasSemanas() {
+  const zona = $('p-dias-semanas');
+  zona.textContent = '';
+  const n = Number($('p-semanas').value);
+  while (diasForm.length < n) diasForm.push(diasForm.length ? diasForm[diasForm.length - 1] : 3);
+  diasForm.length = n;
+  for (let i = 0; i < n; i++) {
+    const fila = crear('label', '', 'Semana ' + (i + 1) + ': días de entreno');
+    const sel = document.createElement('select');
+    rellenarNumeros(sel, MAX_DIAS);
+    sel.value = String(diasForm[i]);
+    sel.onchange = () => { diasForm[i] = Number(sel.value); };
+    fila.appendChild(sel);
+    zona.appendChild(fila);
   }
-  try { await BD.guardarEntreno(datos); } catch (err) { alert('No se pudo guardar el entrenamiento.'); return; }
-  $('modal-entreno').classList.add('oculto');
+}
+$('p-semanas').addEventListener('change', pintarDiasSemanas);
+
+function abrirFormularioPlan(plan) {
+  planEditando = plan || null;
+  $('titulo-plan-form').textContent = plan ? 'Editar semanas y días' : 'Nuevo entrenamiento';
+  $('p-nombre').value = plan ? plan.nombre : '';
+  $('p-notas').value = plan ? (plan.notas || '') : '';
+  diasForm = plan ? plan.semanas.map(s => s.dias.length) : [3, 3];
+  $('p-semanas').value = String(plan ? plan.semanas.length : 2);
+  pintarDiasSemanas();
+  $('modal-plan-form').classList.remove('oculto');
+  $('p-nombre').focus();
+}
+$('btn-nuevo-plan').onclick = () => abrirFormularioPlan(null);
+$('btn-cancelar-plan').onclick = () => $('modal-plan-form').classList.add('oculto');
+
+$('formulario-plan').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const nombre = $('p-nombre').value.trim();
+  if (!nombre) return;
+  const nSemanas = Number($('p-semanas').value);
+  const antiguas = planEditando ? planEditando.semanas : [];
+
+  let diasQuitados = 0, ejerciciosQuitados = 0;
+  const semanas = [];
+  for (let i = 0; i < nSemanas; i++) {
+    const viejos = antiguas[i] ? antiguas[i].dias : [];
+    const dias = [];
+    for (let j = 0; j < diasForm[i]; j++) {
+      dias.push(viejos[j] || { tipo: TIPOS_DIA[0], ejercicios: [] });
+    }
+    viejos.slice(diasForm[i]).forEach(d => { diasQuitados++; ejerciciosQuitados += d.ejercicios.length; });
+    semanas.push({ dias });
+  }
+  antiguas.slice(nSemanas).forEach(s => s.dias.forEach(d => { diasQuitados++; ejerciciosQuitados += d.ejercicios.length; }));
+
+  if (diasQuitados > 0 && !confirm('Se quitarán ' + diasQuitados + ' día(s) y ' + ejerciciosQuitados + ' ejercicio(s) asignados a ellos del plan.\n\nTus ejercicios y registros no se borran.\n\n¿Continuar?')) return;
+
+  const plan = { nombre, notas: $('p-notas').value.trim(), semanas };
+  if (planEditando) plan.id = planEditando.id;
+  try { await BD.guardarPlan(plan); } catch (err) { alert('No se pudo guardar el entrenamiento.'); return; }
+  $('modal-plan-form').classList.add('oculto');
+  const eraEdicion = !!planEditando;
   await cargar();
+  if (eraEdicion && planAbierto) {
+    planAbierto = planes.find(p => p.id === plan.id);
+    pintarPlan();
+  }
 });
 
-async function borrarEntreno(e) {
-  if (!confirm('¿Borrar el entrenamiento "' + e.nombre + '" de ' + e.semana + ', ' + e.dia + '?\n\nNo se borrarán los ejercicios ni sus registros. Esta acción no se puede deshacer.')) return;
-  await BD.borrarEntreno(e.id);
-  await cargar();
+// ---------- Ver un plan ----------
+function abrirPlan(p) {
+  planAbierto = p;
+  pintarPlan();
+  $('modal-plan').classList.remove('oculto');
 }
 
-function abrirEntreno(e) {
-  entrenoAbierto = e;
-  $('titulo-detalle-entreno').textContent = e.nombre;
-  $('info-detalle-entreno').textContent = e.semana + ' · ' + e.dia + ' · ' + e.tipo + (e.notas ? ' · ' + e.notas : '');
+function pintarPlan() {
+  const p = planAbierto;
+  $('titulo-plan').textContent = p.nombre;
+  $('info-plan').textContent = p.semanas.length + ' semana(s) · ' + totalDias(p) + ' día(s)' + (p.notas ? ' · ' + p.notas : '');
+  const zona = $('contenido-plan');
+  zona.textContent = '';
+  p.semanas.forEach((sem, s) => {
+    zona.appendChild(crear('h3', 'titulo-semana', 'Semana ' + (s + 1)));
+    sem.dias.forEach((dia, d) => {
+      const t = crear('div', 'tarjeta-interna');
+      t.appendChild(crear('p', 'ultimo-titulo', 'Día ' + (d + 1)));
+      const sel = document.createElement('select');
+      rellenar(sel, TIPOS_DIA);
+      sel.value = dia.tipo;
+      sel.onchange = async () => { planAbierto.semanas[s].dias[d].tipo = sel.value; await guardarPlanActual(false); };
+      t.appendChild(sel);
+      t.appendChild(crear('p', 'ej-notas', dia.ejercicios.length
+        ? nombresEjercicios(dia.ejercicios).join(' · ')
+        : 'Sin ejercicios todavía.'));
+      const ac = crear('div', 'acciones');
+      ac.appendChild(boton('Abrir día', 'principal', () => abrirDia(s, d)));
+      t.appendChild(ac);
+      zona.appendChild(t);
+    });
+  });
+}
+
+async function guardarPlanActual(repintar) {
+  await BD.guardarPlan(planAbierto);
+  planes = await BD.todosPlanes();
+  planAbierto = planes.find(p => p.id === planAbierto.id);
+  pintarPlanes();
+  if (repintar) pintarPlan();
+}
+
+$('btn-editar-plan').onclick = () => abrirFormularioPlan(planAbierto);
+
+$('btn-duplicar-plan').onclick = async () => {
+  if (!planAbierto) return;
+  if (!confirm('¿Duplicar "' + planAbierto.nombre + '"? Se creará una copia con todas sus semanas, días y ejercicios.')) return;
+  const copia = JSON.parse(JSON.stringify(planAbierto));
+  delete copia.id;
+  copia.nombre = planAbierto.nombre + ' (copia)';
+  await BD.guardarPlan(copia);
+  await cargar();
+  $('modal-plan').classList.add('oculto');
+  planAbierto = null;
+};
+
+$('btn-borrar-plan').onclick = async () => {
+  if (!planAbierto) return;
+  if (!confirm('¿Borrar el entrenamiento "' + planAbierto.nombre + '" con todas sus semanas y días?\n\nNo se borrarán los ejercicios ni sus registros. Esta acción no se puede deshacer.')) return;
+  await BD.borrarPlan(planAbierto.id);
+  await cargar();
+  $('modal-plan').classList.add('oculto');
+  planAbierto = null;
+};
+
+$('btn-cerrar-plan').onclick = () => {
+  $('modal-plan').classList.add('oculto');
+  planAbierto = null;
+};
+
+// ---------- Ver un día ----------
+function diaActual() { return planAbierto.semanas[diaAbierto.s].dias[diaAbierto.d]; }
+
+function abrirDia(s, d) {
+  diaAbierto = { s, d };
+  $('titulo-dia').textContent = 'Semana ' + (s + 1) + ' · Día ' + (d + 1);
+  $('info-dia').textContent = planAbierto.nombre + ' · ' + diaActual().tipo;
   rellenarSelectEjercicios();
-  pintarEjerciciosEntreno();
-  $('modal-detalle-entreno').classList.remove('oculto');
+  pintarEjerciciosDia();
+  $('modal-dia').classList.remove('oculto');
 }
 
 function rellenarSelectEjercicios() {
-  const select = $('select-ejercicio-entreno');
+  const select = $('select-ejercicio-dia');
   select.textContent = '';
-  const disponibles = ejercicios
-    .filter(e => !entrenoAbierto.ejercicios.includes(e.id))
-    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const usados = diaActual().ejercicios;
+  const disponibles = ejercicios.filter(e => !usados.includes(e.id)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   if (!disponibles.length) {
     select.add(new Option(ejercicios.length ? 'Ya has añadido todos los ejercicios' : 'Primero crea ejercicios en la pestaña Ejercicios', ''));
     select.disabled = true;
@@ -246,14 +343,15 @@ function rellenarSelectEjercicios() {
   disponibles.forEach(e => select.add(new Option(e.nombre, e.id)));
 }
 
-function pintarEjerciciosEntreno() {
-  const zona = $('lista-ejercicios-entreno');
+function pintarEjerciciosDia() {
+  const zona = $('lista-ejercicios-dia');
   zona.textContent = '';
-  if (!entrenoAbierto.ejercicios.length) {
-    zona.appendChild(crear('p', 'suave', 'Todavía no has añadido ejercicios a este entrenamiento.'));
+  const lista = diaActual().ejercicios;
+  if (!lista.length) {
+    zona.appendChild(crear('p', 'suave', 'Todavía no has añadido ejercicios a este día.'));
     return;
   }
-  entrenoAbierto.ejercicios.forEach((id, pos) => {
+  lista.forEach((id, pos) => {
     const ej = ejercicioPorId(id);
     const fila = crear('div', 'fila-registro');
     fila.appendChild(crear('p', 'serie-linea', (pos + 1) + '. ' + (ej ? ej.nombre : 'Ejercicio borrado')));
@@ -261,71 +359,46 @@ function pintarEjerciciosEntreno() {
     const subir = boton('↑', '', () => moverEjercicio(pos, -1));
     subir.disabled = pos === 0;
     const bajar = boton('↓', '', () => moverEjercicio(pos, 1));
-    bajar.disabled = pos === entrenoAbierto.ejercicios.length - 1;
-    botones.append(subir, bajar, boton('Quitar', 'peligro', () => quitarEjercicioEntreno(pos)));
+    bajar.disabled = pos === lista.length - 1;
+    botones.append(subir, bajar, boton('Quitar', 'peligro', () => quitarEjercicioDia(pos)));
     fila.appendChild(botones);
     zona.appendChild(fila);
   });
 }
 
-async function guardarEntrenoActual() {
-  await BD.guardarEntreno(entrenoAbierto);
-  entrenamientos = await BD.todosEntrenamientos();
-  entrenoAbierto = entrenamientos.find(e => e.id === entrenoAbierto.id);
-  pintarEntrenamientos();
+async function guardarYPintarDia() {
+  await guardarPlanActual(false);
+  rellenarSelectEjercicios();
+  pintarEjerciciosDia();
 }
 
 $('btn-anadir-ejercicio').onclick = async () => {
-  const id = Number($('select-ejercicio-entreno').value);
-  if (!id || !entrenoAbierto) return;
-  entrenoAbierto.ejercicios.push(id);
-  await guardarEntrenoActual();
-  rellenarSelectEjercicios();
-  pintarEjerciciosEntreno();
+  const id = Number($('select-ejercicio-dia').value);
+  if (!id) return;
+  diaActual().ejercicios.push(id);
+  await guardarYPintarDia();
 };
 
 async function moverEjercicio(pos, cambio) {
+  const l = diaActual().ejercicios;
   const nueva = pos + cambio;
-  const l = entrenoAbierto.ejercicios;
   if (nueva < 0 || nueva >= l.length) return;
   [l[pos], l[nueva]] = [l[nueva], l[pos]];
-  await guardarEntrenoActual();
-  pintarEjerciciosEntreno();
+  await guardarYPintarDia();
 }
 
-async function quitarEjercicioEntreno(pos) {
-  entrenoAbierto.ejercicios.splice(pos, 1);
-  await guardarEntrenoActual();
-  rellenarSelectEjercicios();
-  pintarEjerciciosEntreno();
+async function quitarEjercicioDia(pos) {
+  diaActual().ejercicios.splice(pos, 1);
+  await guardarYPintarDia();
 }
 
-$('btn-duplicar-entreno').onclick = async () => {
-  if (!entrenoAbierto) return;
-  if (!confirm('¿Duplicar "' + entrenoAbierto.nombre + '"? Se creará una copia con los mismos ejercicios.')) return;
-  await BD.guardarEntreno({
-    nombre: entrenoAbierto.nombre + ' (copia)', tipo: entrenoAbierto.tipo,
-    semana: entrenoAbierto.semana, dia: entrenoAbierto.dia,
-    notas: entrenoAbierto.notas || '', ejercicios: entrenoAbierto.ejercicios.slice()
-  });
-  await cargar();
-  $('modal-detalle-entreno').classList.add('oculto');
+$('btn-cerrar-dia').onclick = () => {
+  $('modal-dia').classList.add('oculto');
+  diaAbierto = null;
+  pintarPlan();
 };
 
-$('btn-borrar-entreno').onclick = async () => {
-  if (!entrenoAbierto) return;
-  if (!confirm('¿Borrar el entrenamiento "' + entrenoAbierto.nombre + '"?\n\nNo se borrarán los ejercicios ni sus registros. Esta acción no se puede deshacer.')) return;
-  await BD.borrarEntreno(entrenoAbierto.id);
-  await cargar();
-  $('modal-detalle-entreno').classList.add('oculto');
-};
-
-$('btn-cerrar-detalle-entreno').onclick = () => {
-  $('modal-detalle-entreno').classList.add('oculto');
-  entrenoAbierto = null;
-};
-
-// ---------- Ficha del ejercicio ----------
+// ---------- Ficha del ejercicio y registros ----------
 function registrosDeEjercicio(id) { return registros.filter(r => r.ejercicioId === id); }
 function textoSerie(r) {
   return 'Serie ' + r.serie + ': ' + (r.peso === null || r.peso === undefined || r.peso === '' ? 'Sin peso' : r.peso + ' kg') + ' × ' + r.reps + ' reps · ' + r.tipo + (r.notas ? ' · ' + r.notas : '');

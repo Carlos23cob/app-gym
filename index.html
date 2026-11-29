@@ -18,8 +18,8 @@
 <main class="contenido">
   <section id="vista-entrenamientos" class="vista activa">
     <h2>Entrenamientos</h2>
-    <button id="btn-nuevo-entreno" class="boton principal">+ Nuevo entrenamiento</button>
-    <div id="lista-entrenamientos"></div>
+    <button id="btn-nuevo-plan" class="boton principal">+ Nuevo entrenamiento</button>
+    <div id="lista-planes"></div>
   </section>
 
   <section id="vista-ejercicios" class="vista">
@@ -33,7 +33,7 @@
   </section>
 
   <p class="version" id="estado-red"></p>
-  <p class="version">APP GYM v0.5.1 · Entrenamientos por semana y día</p>
+  <p class="version">APP GYM v0.6 · Planes con semanas y días</p>
 </main>
 
 <nav class="navegacion">
@@ -41,6 +41,7 @@
   <button class="pestana" data-vista="vista-ejercicios">Ejercicios</button>
 </nav>
 
+<!-- Formulario de ejercicio -->
 <div id="modal" class="modal oculto">
   <form id="formulario" class="formulario">
     <h3 id="titulo-form">Nuevo ejercicio</h3>
@@ -63,50 +64,62 @@
   </form>
 </div>
 
-<div id="modal-entreno" class="modal oculto">
-  <form id="formulario-entreno" class="formulario">
-    <h3 id="titulo-entreno">Nuevo entrenamiento</h3>
-    <label>Nombre
-      <input id="e-nombre" type="text" required maxlength="60" placeholder="Ej: Empuje">
+<!-- Crear o editar un plan: nombre, semanas y días de cada semana -->
+<div id="modal-plan-form" class="modal oculto">
+  <form id="formulario-plan" class="formulario">
+    <h3 id="titulo-plan-form">Nuevo entrenamiento</h3>
+    <label>Nombre del entrenamiento
+      <input id="p-nombre" type="text" required maxlength="60" placeholder="Ej: Hipertrofia 2 semanas">
     </label>
-    <label>Tipo de entrenamiento
-      <select id="e-tipo" required></select>
+    <label>Número de semanas
+      <select id="p-semanas" required></select>
     </label>
-    <label>Semana
-      <select id="e-semana" required></select>
-    </label>
-    <label>Día
-      <select id="e-dia" required></select>
-    </label>
+    <p class="suave">Días de entreno de cada semana</p>
+    <div id="p-dias-semanas"></div>
     <label>Notas (opcional)
-      <textarea id="e-notas" rows="3" placeholder="Ej: fuerza, técnica, descansos largos..."></textarea>
+      <textarea id="p-notas" rows="3" placeholder="Ej: al acabar la semana 2 vuelvo a la semana 1"></textarea>
     </label>
     <div class="fila-botones">
-      <button type="button" id="btn-cancelar-entreno" class="boton">Cancelar</button>
+      <button type="button" id="btn-cancelar-plan" class="boton">Cancelar</button>
       <button type="submit" class="boton principal">Guardar</button>
     </div>
   </form>
 </div>
 
-<div id="modal-detalle-entreno" class="modal oculto">
+<!-- Ver un plan completo: semanas y días -->
+<div id="modal-plan" class="modal oculto">
   <div class="formulario">
-    <h3 id="titulo-detalle-entreno">Entrenamiento</h3>
-    <p id="info-detalle-entreno" class="suave"></p>
-    <div class="tarjeta-interna">
-      <h4>Añadir ejercicio</h4>
-      <select id="select-ejercicio-entreno"></select>
-      <button id="btn-anadir-ejercicio" class="boton principal ancho">Añadir ejercicio</button>
-    </div>
-    <h4>Ejercicios del entrenamiento</h4>
-    <div id="lista-ejercicios-entreno"></div>
+    <h3 id="titulo-plan">Entrenamiento</h3>
+    <p id="info-plan" class="suave"></p>
+    <div id="contenido-plan"></div>
     <div class="fila-botones">
-      <button type="button" id="btn-duplicar-entreno" class="boton">Duplicar</button>
-      <button type="button" id="btn-borrar-entreno" class="boton peligro">Borrar</button>
+      <button type="button" id="btn-editar-plan" class="boton">Editar semanas y días</button>
     </div>
-    <button id="btn-cerrar-detalle-entreno" class="boton ancho">Cerrar</button>
+    <div class="fila-botones">
+      <button type="button" id="btn-duplicar-plan" class="boton">Duplicar</button>
+      <button type="button" id="btn-borrar-plan" class="boton peligro">Borrar</button>
+    </div>
+    <button id="btn-cerrar-plan" class="boton ancho">Cerrar</button>
   </div>
 </div>
 
+<!-- Ver un día: ejercicios -->
+<div id="modal-dia" class="modal oculto">
+  <div class="formulario">
+    <h3 id="titulo-dia">Día</h3>
+    <p id="info-dia" class="suave"></p>
+    <div class="tarjeta-interna">
+      <h4>Añadir ejercicio</h4>
+      <select id="select-ejercicio-dia"></select>
+      <button id="btn-anadir-ejercicio" class="boton principal ancho">Añadir ejercicio</button>
+    </div>
+    <h4>Ejercicios del día</h4>
+    <div id="lista-ejercicios-dia"></div>
+    <button id="btn-cerrar-dia" class="boton ancho">Volver al plan</button>
+  </div>
+</div>
+
+<!-- Ficha e historial de un ejercicio -->
 <div id="modal-ejercicio" class="modal oculto">
   <div class="formulario">
     <h3 id="titulo-ejercicio">Ejercicio</h3>
@@ -143,6 +156,7 @@
   </div>
 </div>
 
+<!-- Ventana de datos -->
 <div id="modal-datos" class="modal oculto">
   <div class="formulario">
     <h3>Datos y copias</h3>
