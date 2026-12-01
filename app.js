@@ -1,4 +1,4 @@
-// APP GYM v1.3.1 - Estadísticas por ejercicio y PDF del plan creado por la propia app (funciona en cualquier navegador)
+// APP GYM v1.4 - Estadísticas, PDF del plan y PDF del ejercicio con gráficas (PDF creado por la propia app)
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
@@ -954,13 +954,12 @@ async function borrarRegistro(r) {
   pintarHistorial();
 }
 
-// ---------- PDF propio del plan (v1.4.0) ----------
+// ---------- Motor de PDF propio (v1.3.1 / v1.4) ----------
 // Crea el archivo PDF directamente (sin ventana de imprimir), así funciona en cualquier navegador.
 const PDF_ANCHO_N = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
 const PDF_ANCHO_B = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584];
 const PDF_ESPECIALES = { '–': 0x96, '—': 0x97, '…': 0x85, '€': 0x80, '’': 0x27, '‘': 0x27, '“': 0x22, '”': 0x22, '●': 0x95, '•': 0x95 };
 
-// Convierte un texto a caracteres de 1 byte (codificación WinAnsi). Lo que no se puede escribir se cambia por "?"
 function pdfCodifica(texto) {
   let s = '';
   for (const ch of String(texto === null || texto === undefined ? '' : texto).replace(/\r/g, '')) {
@@ -1001,7 +1000,6 @@ function pdfEscapa(texto) {
   }
   return s;
 }
-// Parte un texto en líneas que quepan en "ancho"
 function pdfLineas(texto, negrita, tam, ancho) {
   const res = [];
   pdfCodifica(texto).split('\n').forEach(parrafo => {
@@ -1023,9 +1021,11 @@ function pdfLineas(texto, negrita, tam, ancho) {
   return res;
 }
 
+// ---------- PDF del plan (v1.3.1) ----------
 function crearPdfPlan(plan) {
+
   const PW = 595.28, PH = 841.89, M = 36, CW = PW - 2 * M;
-  const COL = { fondo: '#0b0b0c', tarjeta: '#161618', borde: '#26262a', texto: '#f2f2f3', gris: '#9a9aa2', acento: '#4ade80', interna: '#101012', etq: '#222226', nota: '#181a1c', rejilla: '#3a3a40', radar: '#285d3c' };
+  const COL = { fondo: '#0b0b0c', tarjeta: '#161618', borde: '#26262a', texto: '#f2f2f3', gris: '#9a9aa2', acento: '#4ade80', azul: '#60a5fa', interna: '#101012', etq: '#222226', nota: '#181a1c', rejilla: '#3a3a40', radar: '#285d3c' };
   const f = n => (Math.round(n * 100) / 100).toString();
   const rgb = h => [1, 3, 5].map(i => f(parseInt(h.slice(i, i + 2), 16) / 255)).join(' ');
   const paginas = [];
@@ -1044,7 +1044,6 @@ function crearPdfPlan(plan) {
       f(x + r), f(yy + h), 'l', f(x + r - k), f(yy + h), f(x), f(yy + h - r + k), f(x), f(yy + h - r), 'c',
       f(x), f(yy + r), 'l', f(x), f(yy + r - k), f(x + r - k), f(yy), f(x + r), f(yy), 'c h'].join(' ');
   }
-  // Rectángulo con esquinas redondeadas; (x, arriba) en coordenadas desde el borde superior
   function caja(x, arriba, w, h, relleno, borde, r) {
     let s = rgb(relleno) + ' rg ';
     if (borde) s += rgb(borde) + ' RG 0.8 w ';
@@ -1058,11 +1057,15 @@ function crearPdfPlan(plan) {
       f(cx + k), f(cy - r), f(cx + r), f(cy - k), f(cx + r), f(cy), 'c f'].join(' '));
   }
   function texto(t, x, base, tam, negrita, color, sep) {
+    if (/[^\x00-\xff]/.test(t)) t = pdfCodifica(t);
     ops.push('BT /' + (negrita ? 'F2' : 'F1') + ' ' + f(tam) + ' Tf ' + rgb(color) + ' rg ' + (sep ? f(sep) + ' Tc ' : '') +
       f(x) + ' ' + f(PH - base) + ' Td (' + pdfEscapa(t) + ') Tj' + (sep ? ' 0 Tc' : '') + ' ET');
   }
   function linea(x1, y1, x2, y2, color, grosor) {
     ops.push(rgb(color) + ' RG ' + f(grosor) + ' w ' + f(x1) + ' ' + f(PH - y1) + ' m ' + f(x2) + ' ' + f(PH - y2) + ' l S');
+  }
+  function lineaPoli(pts, color, grosor) {
+    ops.push(rgb(color) + ' RG ' + f(grosor) + ' w 1 j 1 J ' + pts.map((p, i) => f(p[0]) + ' ' + f(PH - p[1]) + (i ? ' l' : ' m')).join(' ') + ' S');
   }
   function poligono(pts, relleno, borde) {
     const trazoP = pts.map((p, i) => f(p[0]) + ' ' + f(PH - p[1]) + (i ? ' l' : ' m')).join(' ') + ' h';
@@ -1071,7 +1074,6 @@ function crearPdfPlan(plan) {
     if (borde) s += rgb(borde) + ' RG 1.4 w ';
     ops.push(s + trazoP + (relleno && borde ? ' B' : (relleno ? ' f' : ' S')));
   }
-  // Etiquetas redondeadas (como en la app). Devuelve el alto que ocupan.
   function etiquetas(lista, x0, arriba, ancho, dibuja) {
     const tam = 8, alto = 15, hueco = 4;
     let cx = x0, fila = 0;
@@ -1097,32 +1099,63 @@ function crearPdfPlan(plan) {
     lineas.forEach((l, i) => texto(l, M + 12, y + 6 + 10 + i * 13, 10, false, COL.texto));
     y += h + 8;
   }
+  // Añade el pie de página y monta el archivo PDF completo
+  function terminar(nombreCorto) {
+    paginas.forEach((p, i) => {
+      ops = p;
+      const t = 'APP GYM · ' + pdfCodifica(nombreCorto).slice(0, 40) + ' · Página ' + (i + 1) + ' de ' + paginas.length;
+      texto(t, PW / 2 - pdfAncho(t, false, 8) / 2, PH - 18, 8, false, COL.gris);
+    });
+    const cuerpos = [];
+    cuerpos[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+    cuerpos[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+    cuerpos[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+    const kids = [];
+    paginas.forEach((p, i) => {
+      const contenido = p.join('\n');
+      const nC = 5 + i * 2, nP = 6 + i * 2;
+      cuerpos[nC] = '<< /Length ' + contenido.length + ' >>\nstream\n' + contenido + '\nendstream';
+      cuerpos[nP] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f(PW) + ' ' + f(PH) + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + nC + ' 0 R >>';
+      kids.push(nP + ' 0 R');
+    });
+    cuerpos[2] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + paginas.length + ' >>';
+    let pdf = '%PDF-1.4\n';
+    const pos = [];
+    for (let i = 1; i < cuerpos.length; i++) {
+      pos[i] = pdf.length;
+      pdf += i + ' 0 obj\n' + cuerpos[i] + '\nendobj\n';
+    }
+    const inicioXref = pdf.length;
+    pdf += 'xref\n0 ' + cuerpos.length + '\n0000000000 65535 f \n';
+    for (let i = 1; i < cuerpos.length; i++) pdf += ('0000000000' + pos[i]).slice(-10) + ' 00000 n \n';
+    pdf += 'trailer\n<< /Size ' + cuerpos.length + ' /Root 1 0 R >>\nstartxref\n' + inicioXref + '\n%%EOF';
+    return pdf;
+  }
 
   function prepararDia(dia) {
-      const W = CW - 24, xi = M + 12, wTexto = W - 38;
-      const lineasNota = dia.notas ? pdfLineas('Nota: ' + dia.notas, false, 9.5, W - 14) : [];
-      const hNota = lineasNota.length ? lineasNota.length * 12.5 + 10 + 6 : 0;
-      const filas = dia.ejercicios.map((id, pos) => {
-        const ej = ejercicioPorId(id);
-        const nombre = pdfLineas(ej ? ej.nombre : 'Ejercicio borrado', true, 10.5, wTexto);
-        let etq = [];
-        if (ej) {
-          if (familiaDe(ej) !== 'Muscular') etq.push([familiaDe(ej), false]);
-          etq.push([ej.grupo, false]);
-          if (ej.carga) etq.push([ej.carga, false]);
-          const cat = familiaDe(ej) === 'Muscular' ? categoriaDe(dia, id) : '';
-          if (cat) etq.push([cat, true]);
-        }
-        const hEtq = etq.length ? etiquetas(etq, 0, 0, wTexto, false) : 0;
-        const h = 8 + nombre.length * 13 + (hEtq ? 3 + hEtq : 0) + 8;
-        return { pos, nombre, etq, h };
-      });
-      const hFilas = filas.length ? filas.reduce((t, r) => t + r.h + 5, 0) : 16;
-      const H = 12 + 18 + hNota + hFilas + 7;
+    const W = CW - 24, xi = M + 12, wTexto = W - 38;
+    const lineasNota = dia.notas ? pdfLineas('Nota: ' + dia.notas, false, 9.5, W - 14) : [];
+    const hNota = lineasNota.length ? lineasNota.length * 12.5 + 10 + 6 : 0;
+    const filas = dia.ejercicios.map((id, pos) => {
+      const ej = ejercicioPorId(id);
+      const nombre = pdfLineas(ej ? ej.nombre : 'Ejercicio borrado', true, 10.5, wTexto);
+      let etq = [];
+      if (ej) {
+        if (familiaDe(ej) !== 'Muscular') etq.push([familiaDe(ej), false]);
+        etq.push([ej.grupo, false]);
+        if (ej.carga) etq.push([ej.carga, false]);
+        const cat = familiaDe(ej) === 'Muscular' ? categoriaDe(dia, id) : '';
+        if (cat) etq.push([cat, true]);
+      }
+      const hEtq = etq.length ? etiquetas(etq, 0, 0, wTexto, false) : 0;
+      const h = 8 + nombre.length * 13 + (hEtq ? 3 + hEtq : 0) + 8;
+      return { pos, nombre, etq, h };
+    });
+    const hFilas = filas.length ? filas.reduce((t, r) => t + r.h + 5, 0) : 16;
+    const H = 12 + 18 + hNota + hFilas + 7;
     return { W, xi, wTexto, filas, lineasNota, H, unidad: H <= PH - 2 * M };
   }
 
-  // ----- Portada del plan -----
   nuevaPagina();
   texto('APP GYM', M, y + 10, 10, true, COL.acento, 2.5);
   y += 20;
@@ -1136,7 +1169,6 @@ function crearPdfPlan(plan) {
   y += etiquetas(etqPlan, M, y, CW, true) + 10;
   if (plan.notas) nota(plan.notas);
 
-  // ----- Semanas y días -----
   plan.semanas.forEach((sem, s) => {
     const primero = sem.dias.length ? prepararDia(sem.dias[0]) : null;
     asegura(30 + (sem.notas ? 40 : 0) + (primero ? (primero.unidad ? primero.H : 90) : 20));
@@ -1175,7 +1207,6 @@ function crearPdfPlan(plan) {
     });
   });
 
-  // ----- Resumen con radar -----
   const est = calcularEstadisticasPlan(plan);
   const lineasResumen = CATEGORIAS.map(c => c + ': ' + est.conteo[c] + ' ejercicio(s) · ' + (est.total ? Math.round(est.conteo[c] * 100 / est.total) : 0) + ' %');
   if (est.sinCategoria > 0) lineasResumen.push('Sin categoría (no cuentan en el radar): ' + est.sinCategoria);
@@ -1201,39 +1232,7 @@ function crearPdfPlan(plan) {
   });
   lineasResumen.forEach((l, i) => texto(l, M + 14, y + 48 + alturaRadar + 12 + i * 15, 10, false, i < CATEGORIAS.length ? COL.texto : COL.gris));
   y += HR + 10;
-
-  // ----- Número de página -----
-  paginas.forEach((p, i) => {
-    ops = p;
-    const t = 'APP GYM · ' + pdfCodifica(plan.nombre).slice(0, 40) + ' · Página ' + (i + 1) + ' de ' + paginas.length;
-    texto(t, PW / 2 - pdfAncho(t, false, 8) / 2, PH - 18, 8, false, COL.gris);
-  });
-
-  // ----- Montaje del archivo PDF -----
-  const cuerpos = [];
-  cuerpos[1] = '<< /Type /Catalog /Pages 2 0 R >>';
-  cuerpos[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
-  cuerpos[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
-  const kids = [];
-  paginas.forEach((p, i) => {
-    const contenido = p.join('\n');
-    const nC = 5 + i * 2, nP = 6 + i * 2;
-    cuerpos[nC] = '<< /Length ' + contenido.length + ' >>\nstream\n' + contenido + '\nendstream';
-    cuerpos[nP] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f(PW) + ' ' + f(PH) + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + nC + ' 0 R >>';
-    kids.push(nP + ' 0 R');
-  });
-  cuerpos[2] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + paginas.length + ' >>';
-  let pdf = '%PDF-1.4\n';
-  const pos = [];
-  for (let i = 1; i < cuerpos.length; i++) {
-    pos[i] = pdf.length;
-    pdf += i + ' 0 obj\n' + cuerpos[i] + '\nendobj\n';
-  }
-  const inicioXref = pdf.length;
-  pdf += 'xref\n0 ' + cuerpos.length + '\n0000000000 65535 f \n';
-  for (let i = 1; i < cuerpos.length; i++) pdf += ('0000000000' + pos[i]).slice(-10) + ' 00000 n \n';
-  pdf += 'trailer\n<< /Size ' + cuerpos.length + ' /Root 1 0 R >>\nstartxref\n' + inicioXref + '\n%%EOF';
-  return pdf;
+  return terminar(plan.nombre);
 }
 
 function exportarPdfPlan() {
@@ -1253,6 +1252,257 @@ function exportarPdfPlan() {
   }
 }
 $('btn-pdf-plan').onclick = exportarPdfPlan;
+
+// ---------- PDF del ejercicio (v1.4) ----------
+// Cabecera, una gráfica por tipo de serie (sin calentamiento), mejores marcas e historial completo.
+function crearPdfEjercicio(ej) {
+
+  const PW = 595.28, PH = 841.89, M = 36, CW = PW - 2 * M;
+  const COL = { fondo: '#0b0b0c', tarjeta: '#161618', borde: '#26262a', texto: '#f2f2f3', gris: '#9a9aa2', acento: '#4ade80', azul: '#60a5fa', interna: '#101012', etq: '#222226', nota: '#181a1c', rejilla: '#3a3a40', radar: '#285d3c' };
+  const f = n => (Math.round(n * 100) / 100).toString();
+  const rgb = h => [1, 3, 5].map(i => f(parseInt(h.slice(i, i + 2), 16) / 255)).join(' ');
+  const paginas = [];
+  let ops = null, y = M;
+
+  function nuevaPagina() {
+    ops = [rgb(COL.fondo) + ' rg 0 0 ' + f(PW) + ' ' + f(PH) + ' re f'];
+    paginas.push(ops);
+    y = M;
+  }
+  function asegura(h) { if (y + h > PH - M) nuevaPagina(); }
+  function trazo(x, yy, w, h, r) {
+    const k = 0.5523 * r;
+    return [f(x + r), f(yy), 'm', f(x + w - r), f(yy), 'l', f(x + w - r + k), f(yy), f(x + w), f(yy + r - k), f(x + w), f(yy + r), 'c',
+      f(x + w), f(yy + h - r), 'l', f(x + w), f(yy + h - r + k), f(x + w - r + k), f(yy + h), f(x + w - r), f(yy + h), 'c',
+      f(x + r), f(yy + h), 'l', f(x + r - k), f(yy + h), f(x), f(yy + h - r + k), f(x), f(yy + h - r), 'c',
+      f(x), f(yy + r), 'l', f(x), f(yy + r - k), f(x + r - k), f(yy), f(x + r), f(yy), 'c h'].join(' ');
+  }
+  function caja(x, arriba, w, h, relleno, borde, r) {
+    let s = rgb(relleno) + ' rg ';
+    if (borde) s += rgb(borde) + ' RG 0.8 w ';
+    s += trazo(x, PH - arriba - h, w, h, r || 0) + (borde ? ' B' : ' f');
+    ops.push(s);
+  }
+  function circulo(cx, cyArriba, r, relleno) {
+    const cy = PH - cyArriba, k = 0.5523 * r;
+    ops.push(rgb(relleno) + ' rg ' + [f(cx + r), f(cy), 'm', f(cx + r), f(cy + k), f(cx + k), f(cy + r), f(cx), f(cy + r), 'c',
+      f(cx - k), f(cy + r), f(cx - r), f(cy + k), f(cx - r), f(cy), 'c', f(cx - r), f(cy - k), f(cx - k), f(cy - r), f(cx), f(cy - r), 'c',
+      f(cx + k), f(cy - r), f(cx + r), f(cy - k), f(cx + r), f(cy), 'c f'].join(' '));
+  }
+  function texto(t, x, base, tam, negrita, color, sep) {
+    if (/[^\x00-\xff]/.test(t)) t = pdfCodifica(t);
+    ops.push('BT /' + (negrita ? 'F2' : 'F1') + ' ' + f(tam) + ' Tf ' + rgb(color) + ' rg ' + (sep ? f(sep) + ' Tc ' : '') +
+      f(x) + ' ' + f(PH - base) + ' Td (' + pdfEscapa(t) + ') Tj' + (sep ? ' 0 Tc' : '') + ' ET');
+  }
+  function linea(x1, y1, x2, y2, color, grosor) {
+    ops.push(rgb(color) + ' RG ' + f(grosor) + ' w ' + f(x1) + ' ' + f(PH - y1) + ' m ' + f(x2) + ' ' + f(PH - y2) + ' l S');
+  }
+  function lineaPoli(pts, color, grosor) {
+    ops.push(rgb(color) + ' RG ' + f(grosor) + ' w 1 j 1 J ' + pts.map((p, i) => f(p[0]) + ' ' + f(PH - p[1]) + (i ? ' l' : ' m')).join(' ') + ' S');
+  }
+  function poligono(pts, relleno, borde) {
+    const trazoP = pts.map((p, i) => f(p[0]) + ' ' + f(PH - p[1]) + (i ? ' l' : ' m')).join(' ') + ' h';
+    let s = '';
+    if (relleno) s += rgb(relleno) + ' rg ';
+    if (borde) s += rgb(borde) + ' RG 1.4 w ';
+    ops.push(s + trazoP + (relleno && borde ? ' B' : (relleno ? ' f' : ' S')));
+  }
+  function etiquetas(lista, x0, arriba, ancho, dibuja) {
+    const tam = 8, alto = 15, hueco = 4;
+    let cx = x0, fila = 0;
+    lista.forEach(([txt, acento]) => {
+      const t = pdfCodifica(txt);
+      const w = pdfAncho(t, false, tam) + 14;
+      if (cx + w > x0 + ancho && cx > x0) { cx = x0; fila++; }
+      if (dibuja) {
+        const top = arriba + fila * (alto + hueco);
+        caja(cx, top, w, alto, COL.etq, null, 7.5);
+        texto(t, cx + 7, top + 10.5, tam, false, acento ? COL.acento : COL.gris);
+      }
+      cx += w + hueco;
+    });
+    return (fila + 1) * (alto + hueco) - hueco;
+  }
+  function nota(txt) {
+    const lineas = pdfLineas(txt, false, 10, CW - 26);
+    const h = lineas.length * 13 + 12;
+    asegura(h + 6);
+    caja(M, y, CW, h, COL.nota, null, 6);
+    caja(M, y, 3, h, COL.gris, null, 0);
+    lineas.forEach((l, i) => texto(l, M + 12, y + 6 + 10 + i * 13, 10, false, COL.texto));
+    y += h + 8;
+  }
+  // Añade el pie de página y monta el archivo PDF completo
+  function terminar(nombreCorto) {
+    paginas.forEach((p, i) => {
+      ops = p;
+      const t = 'APP GYM · ' + pdfCodifica(nombreCorto).slice(0, 40) + ' · Página ' + (i + 1) + ' de ' + paginas.length;
+      texto(t, PW / 2 - pdfAncho(t, false, 8) / 2, PH - 18, 8, false, COL.gris);
+    });
+    const cuerpos = [];
+    cuerpos[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+    cuerpos[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+    cuerpos[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+    const kids = [];
+    paginas.forEach((p, i) => {
+      const contenido = p.join('\n');
+      const nC = 5 + i * 2, nP = 6 + i * 2;
+      cuerpos[nC] = '<< /Length ' + contenido.length + ' >>\nstream\n' + contenido + '\nendstream';
+      cuerpos[nP] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f(PW) + ' ' + f(PH) + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + nC + ' 0 R >>';
+      kids.push(nP + ' 0 R');
+    });
+    cuerpos[2] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + paginas.length + ' >>';
+    let pdf = '%PDF-1.4\n';
+    const pos = [];
+    for (let i = 1; i < cuerpos.length; i++) {
+      pos[i] = pdf.length;
+      pdf += i + ' 0 obj\n' + cuerpos[i] + '\nendobj\n';
+    }
+    const inicioXref = pdf.length;
+    pdf += 'xref\n0 ' + cuerpos.length + '\n0000000000 65535 f \n';
+    for (let i = 1; i < cuerpos.length; i++) pdf += ('0000000000' + pos[i]).slice(-10) + ' 00000 n \n';
+    pdf += 'trailer\n<< /Size ' + cuerpos.length + ' /Root 1 0 R >>\nstartxref\n' + inicioXref + '\n%%EOF';
+    return pdf;
+  }
+
+  const todos = registrosDeEjercicio(ej.id);
+
+  // Gráfica de dos líneas dibujada a mano: peso (verde, eje izquierdo) y repeticiones o segundos (azul, eje derecho)
+  function graficaPdf(x, top, w, h, puntos, unidad) {
+    const ml = 36, mr = 36, mt = 20, mb = 22;
+    const px = x + ml, pw = w - ml - mr, py = top + mt, ph = h - mt - mb;
+    const escala = vals => {
+      if (!vals.length) return null;
+      let min = Math.min(...vals), max = Math.max(...vals);
+      if (min === max) { min = Math.max(0, min - 1); max = max + 1; }
+      const marg = (max - min) * 0.1;
+      return { min: Math.max(0, min - marg), max: max + marg };
+    };
+    const ePeso = escala(puntos.filter(p => p.peso !== null).map(p => p.peso));
+    const eVal = escala(puntos.filter(p => p.valor !== null).map(p => p.valor));
+    const xDe = i => puntos.length === 1 ? px + pw / 2 : px + pw * i / (puntos.length - 1);
+    const yDe = (v, e) => py + ph - ph * (v - e.min) / (e.max - e.min);
+    texto('● Peso (kg)', px, top + 9, 8.5, false, COL.acento);
+    const lv = '● ' + (unidad === 's' ? 'Segundos' : 'Repeticiones');
+    texto(lv, px + pw - pdfAncho(pdfCodifica(lv), false, 8.5), top + 9, 8.5, false, COL.azul);
+    for (let i = 0; i <= 4; i++) {
+      const yy = py + ph * i / 4;
+      linea(px, yy, px + pw, yy, COL.borde, 0.6);
+      if (ePeso) {
+        const t = pdfCodifica(numBonito(ePeso.max - (ePeso.max - ePeso.min) * i / 4));
+        texto(t, px - 4 - pdfAncho(t, false, 8), yy + 3, 8, false, COL.acento);
+      }
+      if (eVal) texto(pdfCodifica(numBonito(eVal.max - (eVal.max - eVal.min) * i / 4)), px + pw + 4, yy + 3, 8, false, COL.azul);
+    }
+    const serie = (campo, e, color) => {
+      if (!e) return;
+      const pts = [];
+      puntos.forEach((p, i) => { if (p[campo] !== null) pts.push([xDe(i), yDe(p[campo], e)]); });
+      if (pts.length > 1) lineaPoli(pts, color, 1.8);
+      pts.forEach(q => circulo(q[0], q[1], 2.8, color));
+    };
+    serie('peso', ePeso, COL.acento);
+    serie('valor', eVal, COL.azul);
+    const f0 = fechaBonita(puntos[0].fecha);
+    if (puntos.length === 1) texto(f0, xDe(0) - pdfAncho(f0, false, 8) / 2, py + ph + 14, 8, false, COL.gris);
+    else {
+      const f1 = fechaBonita(puntos[puntos.length - 1].fecha);
+      texto(f0, px, py + ph + 14, 8, false, COL.gris);
+      texto(f1, px + pw - pdfAncho(f1, false, 8), py + ph + 14, 8, false, COL.gris);
+    }
+  }
+
+  nuevaPagina();
+  texto('APP GYM', M, y + 10, 10, true, COL.acento, 2.5);
+  y += 20;
+  pdfLineas(ej.nombre, true, 24, CW).forEach(l => { texto(l, M, y + 22, 24, true, COL.texto); y += 29; });
+  y += 4;
+  const hoy = fechaBonita(new Date().toLocaleDateString('sv-SE'));
+  const etq = [[familiaDe(ej), true], [ej.grupo, false]];
+  if (ej.carga) etq.push([ej.carga, false]);
+  etq.push([todos.length + (todos.length === 1 ? ' serie' : ' series'), false]);
+  etq.push(['Exportado el ' + hoy, false]);
+  y += etiquetas(etq, M, y, CW, true) + 10;
+  if (ej.notas) nota(ej.notas);
+
+  if (!todos.length) {
+    nota('Todavía no hay series registradas de este ejercicio.');
+    return terminar(ej.nombre);
+  }
+
+  // ----- Una sección por tipo de serie (el calentamiento no lleva gráfica) -----
+  const grupos = ORDEN_GRUPOS_SERIE.filter(g => g !== 'Calentamiento' && todos.some(r => grupoSerie(r.tipo) === g));
+  if (grupos.length) {
+    asegura(40);
+    texto('Evolución por tipo de serie', M, y + 14, 15, true, COL.acento);
+    y += 26;
+  }
+  grupos.forEach(g => {
+    const regs = todos.filter(r => grupoSerie(r.tipo) === g);
+    const puntos = puntosStats(regs);
+    if (!puntos.length) return;
+    const unidad = regs.some(r => hayValor(r.segundos)) ? 's' : 'reps';
+    const pesos = puntos.filter(p => p.peso !== null).map(p => p.peso);
+    const vals = puntos.filter(p => p.valor !== null).map(p => p.valor);
+    const marcas = [];
+    if (pesos.length) { const mp = Math.max(...pesos); marcas.push('Peso máximo: ' + numBonito(mp) + ' kg (' + fechaBonita(puntos.find(p => p.peso === mp).fecha) + ')'); }
+    if (vals.length) { const mv = Math.max(...vals); marcas.push((unidad === 's' ? 'Máximo de segundos: ' : 'Máximo de repeticiones: ') + mv + ' (' + fechaBonita(puntos.find(p => p.valor === mv).fecha) + ')'); }
+    const hGraf = 190;
+    const H = 12 + 16 + 12 + hGraf + 6 + marcas.length * 14 + 10;
+    asegura(H + 10);
+    caja(M, y, CW, H, COL.tarjeta, COL.borde, 10);
+    texto(g, M + 14, y + 25, 13, true, COL.texto);
+    texto('Un punto por día: peso más alto y ' + (unidad === 's' ? 'segundos' : 'repeticiones') + ' más altas de ese día.', M + 14, y + 38, 8.5, false, COL.gris);
+    graficaPdf(M + 12, y + 44, CW - 24, hGraf, puntos, unidad);
+    marcas.forEach((m, i) => texto(m, M + 14, y + 44 + hGraf + 14 + i * 14, 10, false, COL.texto));
+    y += H + 10;
+  });
+
+  // ----- Historial completo, de la fecha más reciente a la más antigua -----
+  const fechas = [...new Set(todos.map(r => r.fecha))].sort().reverse();
+  asegura(60);
+  y += 4;
+  texto('Historial completo', M, y + 14, 15, true, COL.acento);
+  y += 26;
+  fechas.forEach(fe => {
+    const regs = todos.filter(r => r.fecha === fe).sort((a, b) => a.serie - b.serie);
+    const W = CW - 28;
+    const bloques = regs.map(r => pdfLineas(textoSerie(r), false, 9.5, W));
+    const H = 12 + 16 + bloques.reduce((t, b) => t + b.length * 12 + 4, 0) + 6;
+    const unidad = H <= PH - 2 * M;
+    asegura(unidad ? H + 8 : 70);
+    const yIni = y;
+    if (unidad) { caja(M, y, CW, H, COL.tarjeta, COL.borde, 10); y += 12; }
+    texto(fechaBonita(fe), M + 14, y + 11, 11, true, COL.acento);
+    y += 18;
+    bloques.forEach(b => {
+      if (!unidad && y + b.length * 12 + 4 > PH - M) nuevaPagina();
+      b.forEach((l, i) => texto(l, M + 14, y + 9 + i * 12, 9.5, false, COL.texto));
+      y += b.length * 12 + 4;
+    });
+    if (unidad) y = yIni + H;
+    y += 8;
+  });
+  return terminar(ej.nombre);
+}
+
+function exportarPdfEjercicio() {
+  const ej = ejercicioAbierto;
+  if (!ej) return;
+  const msg = $('mensaje-pdf-ejercicio');
+  try {
+    const pdf = crearPdfEjercicio(ej);
+    const slug = quitaTildes(ej.nombre).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'ejercicio';
+    const nombre = 'app-gym-ejercicio-' + slug + '-' + new Date().toLocaleDateString('sv-SE') + '.pdf';
+    descargar(nombre, pdf, 'application/pdf');
+    msg.textContent = 'PDF creado: ' + nombre + '\nBúscalo en la carpeta Descargas de tu dispositivo.';
+    msg.className = 'mensaje';
+  } catch (err) {
+    msg.textContent = 'No se pudo crear el PDF de este ejercicio.';
+    msg.className = 'mensaje error';
+  }
+}
+$('btn-pdf-ejercicio').onclick = exportarPdfEjercicio;
 // FIN PDF propio
 
 cargar();
