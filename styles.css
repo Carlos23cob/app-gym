@@ -71,3 +71,6 @@ textarea.nota-plan{min-height:60px;margin-bottom:10px;font-size:.95rem}
   #zona-impresion td,#zona-impresion th{border:1px solid #bbb;padding:5px;text-align:left;vertical-align:top}
   #zona-impresion .fecha{color:#555;font-size:12px}
 }
+
+.grafica{width:100%;height:auto;display:block;margin:8px 0 14px;background:#0b0b0c;border-radius:10px}
+#estadisticas-ejercicio select{width:100%}

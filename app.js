@@ -1,4 +1,4 @@
-// APP GYM v1.1 - Categoría de cada ejercicio dentro del día y radar pentagonal del plan
+// APP GYM v1.2 - Estadísticas por ejercicio: gráfica de peso y repeticiones por tipo de serie
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
@@ -662,6 +662,7 @@ function pintarUltimoRegistro() {
 }
 
 function pintarHistorial() {
+  pintarEstadisticasEjercicio();
   const zona = $('historial-registros');
   zona.textContent = '';
   const del = registrosDeEjercicio(ejercicioAbierto.id);
@@ -685,6 +686,161 @@ function pintarHistorial() {
   });
 }
 
+
+// ---------- Estadísticas del ejercicio (v1.2) ----------
+// Agrupa los tipos de serie en grupos para que no se mezclen en las gráficas
+const RANGOS_STATS = [['todo','Todo el historial'],['30','Últimos 30 días'],['90','Últimos 3 meses'],['180','Últimos 6 meses'],['365','Último año']];
+let statsGrupo = '';
+let statsRango = 'todo';
+function grupoSerie(tipo) {
+  const t = tipoActual(tipo || '');
+  if (t.startsWith('Hpf.RIR') || t.startsWith('Fallo') || t.startsWith('Drop-set')) return 'Hipertrofia';
+  if (t.startsWith('Resist')) return 'Resistencia';
+  if (t.startsWith('Aprox') || t.startsWith('Fuerza Max') || t.startsWith('Prueb.F.Max')) return 'Fuerza máxima';
+  if (t.startsWith('Isom') || t.startsWith('Isom\u00e9trico')) return 'Isométrico';
+  if (t.startsWith('Potencia') || t.startsWith('Pliom') || t.startsWith('Pliométrica')) return 'Potencia y pliométrica';
+  if (t.startsWith('Calent.')) return 'Calentamiento';
+  if (t === 'Calentamiento' || t === 'Descarga') return 'Movilidad';
+  if (t === 'Flexibilidad') return 'Flexibilidad';
+  return 'Otros';
+}
+const ORDEN_GRUPOS_SERIE = ['Hipertrofia','Resistencia','Fuerza máxima','Isométrico','Potencia y pliométrica','Calentamiento','Movilidad','Flexibilidad','Otros'];
+function hayValor(v) { return v !== null && v !== undefined && v !== ''; }
+function desdeRango() {
+  if (statsRango === 'todo') return '';
+  const d = new Date();
+  d.setDate(d.getDate() - Number(statsRango));
+  return d.toLocaleDateString('sv-SE');
+}
+function numBonito(n) { return String(Math.round(n * 100) / 100).replace('.', ','); }
+
+// Un punto por fecha: peso más alto del día y repeticiones (o segundos) más altas del día
+function puntosStats(regs) {
+  const porFecha = {};
+  regs.forEach(r => {
+    const p = porFecha[r.fecha] || (porFecha[r.fecha] = { fecha: r.fecha, peso: null, valor: null });
+    if (hayValor(r.peso) && (p.peso === null || r.peso > p.peso)) p.peso = Number(r.peso);
+    const v = hayValor(r.segundos) ? r.segundos : r.reps;
+    if (hayValor(v) && (p.valor === null || v > p.valor)) p.valor = Number(v);
+  });
+  return Object.values(porFecha).sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+function dibujarGraficaEjercicio(puntos, unidad) {
+  const W = 360, H = 250, ml = 42, mr = 42, mt = 24, mb = 38;
+  const ancho = W - ml - mr, alto = H - mt - mb;
+  const svg = elSvg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'grafica', role: 'img', 'aria-label': 'Gráfica de peso y ' + unidad });
+  const escala = vals => {
+    if (!vals.length) return null;
+    let min = Math.min(...vals), max = Math.max(...vals);
+    if (min === max) { min = Math.max(0, min - 1); max = max + 1; }
+    const marg = (max - min) * 0.1;
+    return { min: Math.max(0, min - marg), max: max + marg };
+  };
+  const ePeso = escala(puntos.filter(p => p.peso !== null).map(p => p.peso));
+  const eVal = escala(puntos.filter(p => p.valor !== null).map(p => p.valor));
+  const xDe = i => puntos.length === 1 ? ml + ancho / 2 : ml + ancho * i / (puntos.length - 1);
+  const yDe = (v, e) => mt + alto - alto * (v - e.min) / (e.max - e.min);
+  for (let i = 0; i <= 4; i++) {
+    const y = mt + alto * i / 4;
+    svg.appendChild(elSvg('line', { x1: ml, y1: y, x2: W - mr, y2: y, stroke: '#26262a', 'stroke-width': '1' }));
+    if (ePeso) {
+      const t = elSvg('text', { x: ml - 5, y: y + 4, 'text-anchor': 'end', fill: '#4ade80', 'font-size': '10' });
+      t.textContent = numBonito(ePeso.max - (ePeso.max - ePeso.min) * i / 4);
+      svg.appendChild(t);
+    }
+    if (eVal) {
+      const t = elSvg('text', { x: W - mr + 5, y: y + 4, 'text-anchor': 'start', fill: '#60a5fa', 'font-size': '10' });
+      t.textContent = numBonito(eVal.max - (eVal.max - eVal.min) * i / 4);
+      svg.appendChild(t);
+    }
+  }
+  const linea = (campo, e, color) => {
+    if (!e) return;
+    const pts = [];
+    puntos.forEach((p, i) => { if (p[campo] !== null) pts.push([xDe(i), yDe(p[campo], e)]); });
+    if (pts.length > 1) svg.appendChild(elSvg('polyline', { points: pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' '), fill: 'none', stroke: color, 'stroke-width': '2.5', 'stroke-linejoin': 'round' }));
+    pts.forEach(q => svg.appendChild(elSvg('circle', { cx: q[0].toFixed(1), cy: q[1].toFixed(1), r: '4', fill: color })));
+  };
+  linea('peso', ePeso, '#4ade80');
+  linea('valor', eVal, '#60a5fa');
+  const etiquetaX = (i, ancla) => {
+    const t = elSvg('text', { x: xDe(i), y: H - mb + 16, 'text-anchor': ancla, fill: '#9a9aa2', 'font-size': '10' });
+    const f = puntos[i].fecha.split('-');
+    t.textContent = f[2] + '/' + f[1] + '/' + f[0].slice(2);
+    svg.appendChild(t);
+  };
+  if (puntos.length === 1) etiquetaX(0, 'middle');
+  else { etiquetaX(0, 'start'); etiquetaX(puntos.length - 1, 'end'); }
+  const lp = elSvg('text', { x: ml, y: 12, 'text-anchor': 'start', fill: '#4ade80', 'font-size': '11' });
+  lp.textContent = '● Peso (kg)';
+  const lv = elSvg('text', { x: W - mr, y: 12, 'text-anchor': 'end', fill: '#60a5fa', 'font-size': '11' });
+  lv.textContent = '● ' + (unidad === 's' ? 'Segundos' : 'Repeticiones');
+  svg.append(lp, lv);
+  return svg;
+}
+
+function pintarEstadisticasEjercicio() {
+  const zona = $('estadisticas-ejercicio');
+  zona.textContent = '';
+  if (!ejercicioAbierto) return;
+  const todos = registrosDeEjercicio(ejercicioAbierto.id);
+  if (!todos.length) {
+    zona.appendChild(crear('p', 'suave', 'Cuando guardes series verás aquí la evolución.'));
+    return;
+  }
+  const grupos = ORDEN_GRUPOS_SERIE.filter(g => todos.some(r => grupoSerie(r.tipo) === g));
+  if (!grupos.includes(statsGrupo)) statsGrupo = grupos.includes('Calentamiento') && grupos.length > 1 ? grupos.find(g => g !== 'Calentamiento') : grupos[0];
+
+  const selG = document.createElement('select');
+  grupos.forEach(g => selG.add(new Option(g, g)));
+  selG.value = statsGrupo;
+  selG.onchange = () => { statsGrupo = selG.value; pintarEstadisticasEjercicio(); };
+  const selR = document.createElement('select');
+  RANGOS_STATS.forEach(([v, t]) => selR.add(new Option(t, v)));
+  selR.value = statsRango;
+  selR.onchange = () => { statsRango = selR.value; pintarEstadisticasEjercicio(); };
+  const l1 = crear('label', 'categoria-dia', 'Tipo de serie'); l1.appendChild(selG);
+  const l2 = crear('label', 'categoria-dia', 'Fechas'); l2.appendChild(selR);
+  zona.append(l1, l2);
+
+  const desde = desdeRango();
+  const regs = todos.filter(r => grupoSerie(r.tipo) === statsGrupo && (!desde || r.fecha >= desde));
+  const puntos = puntosStats(regs);
+  if (!puntos.length) {
+    zona.appendChild(crear('p', 'suave', 'No hay series de este tipo en ese periodo.'));
+    return;
+  }
+  const unidad = regs.some(r => hayValor(r.segundos)) ? 's' : 'reps';
+  zona.appendChild(crear('p', 'ej-notas', 'Un punto por día: peso más alto y ' + (unidad === 's' ? 'segundos' : 'repeticiones') + ' más altas de ese día (solo series de ' + statsGrupo + ').'));
+  zona.appendChild(dibujarGraficaEjercicio(puntos, unidad));
+
+  const pesos = puntos.filter(p => p.peso !== null).map(p => p.peso);
+  const vals = puntos.filter(p => p.valor !== null).map(p => p.valor);
+  const marcas = crear('div', 'tarjeta-interna');
+  marcas.appendChild(crear('p', 'ultimo-titulo', 'Mejores marcas (' + statsGrupo + ')'));
+  if (pesos.length) {
+    const mp = Math.max(...pesos);
+    const fp = puntos.find(p => p.peso === mp).fecha;
+    marcas.appendChild(crear('p', 'serie-linea', 'Peso máximo: ' + numBonito(mp) + ' kg (' + fechaBonita(fp) + ')'));
+  }
+  if (vals.length) {
+    const mv = Math.max(...vals);
+    const fv = puntos.find(p => p.valor === mv).fecha;
+    marcas.appendChild(crear('p', 'serie-linea', (unidad === 's' ? 'Máximo de segundos: ' : 'Máximo de repeticiones: ') + mv + ' (' + fechaBonita(fv) + ')'));
+  }
+  zona.appendChild(marcas);
+
+  const tabla = crear('div', 'tarjeta-interna');
+  tabla.appendChild(crear('p', 'ultimo-titulo', 'Valores por día'));
+  puntos.slice().reverse().forEach(p => {
+    tabla.appendChild(crear('p', 'serie-linea', fechaBonita(p.fecha) + ': ' +
+      (p.peso !== null ? numBonito(p.peso) + ' kg' : 'sin peso') + ' · ' +
+      (p.valor !== null ? p.valor + (unidad === 's' ? ' s' : ' reps') : '-')));
+  });
+  zona.appendChild(tabla);
+}
+
 function siguienteSerie() {
   return registrosDeEjercicio(ejercicioAbierto.id).filter(r => r.fecha === $('r-fecha').value).length + 1;
 }
@@ -693,6 +849,8 @@ function abrirEjercicio(ej, desdeDia) {
   ejercicioAbierto = ej;
   ejercicioDesdeDia = !!(desdeDia && diaAbierto);
   editandoRegistroId = null;
+  statsGrupo = '';
+  statsRango = 'todo';
   const familia = familiaDe(ej);
   $('titulo-ejercicio').textContent = ej.nombre;
   const contexto = ejercicioDesdeDia ? planAbierto.nombre + ' · ' + etiquetaDia() + ' · ' : '';
