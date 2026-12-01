@@ -73,4 +73,5 @@ textarea.nota-plan{min-height:60px;margin-bottom:10px;font-size:.95rem}
 }
 
 .grafica{width:100%;height:auto;display:block;margin:8px 0 14px;background:#0b0b0c;border-radius:10px}
-#estadisticas-ejercicio select{width:100%}
+#estadisticas-ejercicio select,.grafica-dia select{width:100%}
+.grafica-dia{margin-top:10px}

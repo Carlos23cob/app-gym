@@ -1,4 +1,4 @@
-// APP GYM v1.2 - Estadísticas por ejercicio: gráfica de peso y repeticiones por tipo de serie
+// APP GYM v1.2.1 - Estadísticas por ejercicio (en la ficha y dentro de los días del plan)
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
@@ -578,8 +578,19 @@ function pintarEjerciciosDia() {
       }
       fila.appendChild(crear('p', 'resumen-ultimo', resumenUltimo(id)));
       const reg = crear('div', 'acciones');
-      reg.appendChild(boton('Registrar series', 'principal', () => abrirEjercicio(ej, true)));
+      const sd = statsDia[id] || (statsDia[id] = { grupo: '', rango: 'todo', abierto: false });
+      const zonaGraf = crear('div', 'grafica-dia');
+      const btnGraf = boton(sd.abierto ? 'Ocultar gráficas' : 'Ver gráficas', '', () => {
+        sd.abierto = !sd.abierto;
+        btnGraf.textContent = sd.abierto ? 'Ocultar gráficas' : 'Ver gráficas';
+        zonaGraf.style.display = sd.abierto ? '' : 'none';
+        if (sd.abierto) pintarEstadisticasEn(zonaGraf, ej, sd); else zonaGraf.textContent = '';
+      });
+      reg.append(boton('Registrar series', 'principal', () => abrirEjercicio(ej, true)), btnGraf);
       fila.appendChild(reg);
+      zonaGraf.style.display = sd.abierto ? '' : 'none';
+      if (sd.abierto) pintarEstadisticasEn(zonaGraf, ej, sd);
+      fila.appendChild(zonaGraf);
     }
     const botones = crear('div', 'acciones');
     const subir = boton('↑', '', () => moverEjercicio(pos, -1));
@@ -688,17 +699,16 @@ function pintarHistorial() {
 
 
 // ---------- Estadísticas del ejercicio (v1.2) ----------
-// Agrupa los tipos de serie en grupos para que no se mezclen en las gráficas
 const RANGOS_STATS = [['todo','Todo el historial'],['30','Últimos 30 días'],['90','Últimos 3 meses'],['180','Últimos 6 meses'],['365','Último año']];
-let statsGrupo = '';
-let statsRango = 'todo';
+let statsModal = { grupo: '', rango: 'todo' };   // filtros de la ficha del ejercicio
+const statsDia = {};                              // filtros de las gráficas dentro de un día del plan (por ejercicio)
 function grupoSerie(tipo) {
   const t = tipoActual(tipo || '');
   if (t.startsWith('Hpf.RIR') || t.startsWith('Fallo') || t.startsWith('Drop-set')) return 'Hipertrofia';
   if (t.startsWith('Resist')) return 'Resistencia';
   if (t.startsWith('Aprox') || t.startsWith('Fuerza Max') || t.startsWith('Prueb.F.Max')) return 'Fuerza máxima';
-  if (t.startsWith('Isom') || t.startsWith('Isom\u00e9trico')) return 'Isométrico';
-  if (t.startsWith('Potencia') || t.startsWith('Pliom') || t.startsWith('Pliométrica')) return 'Potencia y pliométrica';
+  if (t.startsWith('Isom')) return 'Isométrico';
+  if (t.startsWith('Potencia') || t.startsWith('Pliom')) return 'Potencia y pliométrica';
   if (t.startsWith('Calent.')) return 'Calentamiento';
   if (t === 'Calentamiento' || t === 'Descarga') return 'Movilidad';
   if (t === 'Flexibilidad') return 'Flexibilidad';
@@ -706,10 +716,10 @@ function grupoSerie(tipo) {
 }
 const ORDEN_GRUPOS_SERIE = ['Hipertrofia','Resistencia','Fuerza máxima','Isométrico','Potencia y pliométrica','Calentamiento','Movilidad','Flexibilidad','Otros'];
 function hayValor(v) { return v !== null && v !== undefined && v !== ''; }
-function desdeRango() {
-  if (statsRango === 'todo') return '';
+function desdeRango(rango) {
+  if (rango === 'todo') return '';
   const d = new Date();
-  d.setDate(d.getDate() - Number(statsRango));
+  d.setDate(d.getDate() - Number(rango));
   return d.toLocaleDateString('sv-SE');
 }
 function numBonito(n) { return String(Math.round(n * 100) / 100).replace('.', ','); }
@@ -780,54 +790,53 @@ function dibujarGraficaEjercicio(puntos, unidad) {
   return svg;
 }
 
-function pintarEstadisticasEjercicio() {
-  const zona = $('estadisticas-ejercicio');
+// Dibuja las estadísticas de un ejercicio dentro de "zona". "est" guarda el tipo de serie y las fechas elegidas.
+function pintarEstadisticasEn(zona, ej, est) {
   zona.textContent = '';
-  if (!ejercicioAbierto) return;
-  const todos = registrosDeEjercicio(ejercicioAbierto.id);
+  if (!ej) return;
+  const repintar = () => pintarEstadisticasEn(zona, ej, est);
+  const todos = registrosDeEjercicio(ej.id);
   if (!todos.length) {
     zona.appendChild(crear('p', 'suave', 'Cuando guardes series verás aquí la evolución.'));
     return;
   }
   const grupos = ORDEN_GRUPOS_SERIE.filter(g => todos.some(r => grupoSerie(r.tipo) === g));
-  if (!grupos.includes(statsGrupo)) statsGrupo = grupos.includes('Calentamiento') && grupos.length > 1 ? grupos.find(g => g !== 'Calentamiento') : grupos[0];
+  if (!grupos.includes(est.grupo)) est.grupo = (grupos.length > 1 && grupos[0] === 'Calentamiento') ? grupos[1] : grupos[0];
 
   const selG = document.createElement('select');
   grupos.forEach(g => selG.add(new Option(g, g)));
-  selG.value = statsGrupo;
-  selG.onchange = () => { statsGrupo = selG.value; pintarEstadisticasEjercicio(); };
+  selG.value = est.grupo;
+  selG.onchange = () => { est.grupo = selG.value; repintar(); };
   const selR = document.createElement('select');
   RANGOS_STATS.forEach(([v, t]) => selR.add(new Option(t, v)));
-  selR.value = statsRango;
-  selR.onchange = () => { statsRango = selR.value; pintarEstadisticasEjercicio(); };
+  selR.value = est.rango;
+  selR.onchange = () => { est.rango = selR.value; repintar(); };
   const l1 = crear('label', 'categoria-dia', 'Tipo de serie'); l1.appendChild(selG);
   const l2 = crear('label', 'categoria-dia', 'Fechas'); l2.appendChild(selR);
   zona.append(l1, l2);
 
-  const desde = desdeRango();
-  const regs = todos.filter(r => grupoSerie(r.tipo) === statsGrupo && (!desde || r.fecha >= desde));
+  const desde = desdeRango(est.rango);
+  const regs = todos.filter(r => grupoSerie(r.tipo) === est.grupo && (!desde || r.fecha >= desde));
   const puntos = puntosStats(regs);
   if (!puntos.length) {
     zona.appendChild(crear('p', 'suave', 'No hay series de este tipo en ese periodo.'));
     return;
   }
   const unidad = regs.some(r => hayValor(r.segundos)) ? 's' : 'reps';
-  zona.appendChild(crear('p', 'ej-notas', 'Un punto por día: peso más alto y ' + (unidad === 's' ? 'segundos' : 'repeticiones') + ' más altas de ese día (solo series de ' + statsGrupo + ').'));
+  zona.appendChild(crear('p', 'ej-notas', 'Un punto por día: peso más alto y ' + (unidad === 's' ? 'segundos' : 'repeticiones') + ' más altas de ese día (solo series de ' + est.grupo + ').'));
   zona.appendChild(dibujarGraficaEjercicio(puntos, unidad));
 
   const pesos = puntos.filter(p => p.peso !== null).map(p => p.peso);
   const vals = puntos.filter(p => p.valor !== null).map(p => p.valor);
   const marcas = crear('div', 'tarjeta-interna');
-  marcas.appendChild(crear('p', 'ultimo-titulo', 'Mejores marcas (' + statsGrupo + ')'));
+  marcas.appendChild(crear('p', 'ultimo-titulo', 'Mejores marcas (' + est.grupo + ')'));
   if (pesos.length) {
     const mp = Math.max(...pesos);
-    const fp = puntos.find(p => p.peso === mp).fecha;
-    marcas.appendChild(crear('p', 'serie-linea', 'Peso máximo: ' + numBonito(mp) + ' kg (' + fechaBonita(fp) + ')'));
+    marcas.appendChild(crear('p', 'serie-linea', 'Peso máximo: ' + numBonito(mp) + ' kg (' + fechaBonita(puntos.find(p => p.peso === mp).fecha) + ')'));
   }
   if (vals.length) {
     const mv = Math.max(...vals);
-    const fv = puntos.find(p => p.valor === mv).fecha;
-    marcas.appendChild(crear('p', 'serie-linea', (unidad === 's' ? 'Máximo de segundos: ' : 'Máximo de repeticiones: ') + mv + ' (' + fechaBonita(fv) + ')'));
+    marcas.appendChild(crear('p', 'serie-linea', (unidad === 's' ? 'Máximo de segundos: ' : 'Máximo de repeticiones: ') + mv + ' (' + fechaBonita(puntos.find(p => p.valor === mv).fecha) + ')'));
   }
   zona.appendChild(marcas);
 
@@ -840,6 +849,7 @@ function pintarEstadisticasEjercicio() {
   });
   zona.appendChild(tabla);
 }
+function pintarEstadisticasEjercicio() { pintarEstadisticasEn($('estadisticas-ejercicio'), ejercicioAbierto, statsModal); }
 
 function siguienteSerie() {
   return registrosDeEjercicio(ejercicioAbierto.id).filter(r => r.fecha === $('r-fecha').value).length + 1;
@@ -849,8 +859,7 @@ function abrirEjercicio(ej, desdeDia) {
   ejercicioAbierto = ej;
   ejercicioDesdeDia = !!(desdeDia && diaAbierto);
   editandoRegistroId = null;
-  statsGrupo = '';
-  statsRango = 'todo';
+  statsModal = { grupo: '', rango: 'todo' };
   const familia = familiaDe(ej);
   $('titulo-ejercicio').textContent = ej.nombre;
   const contexto = ejercicioDesdeDia ? planAbierto.nombre + ' · ' + etiquetaDia() + ' · ' : '';
