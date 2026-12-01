@@ -1,6 +1,6 @@
 # ESTADO de APP GYM
 
-- Versión: v1.3 (caché app-gym-v15)
+- Versión: v1.3.1 (caché app-gym-v16)
 - Hecho: base visual y PWA, ejercicios con familias, registros de series (repeticiones o segundos), planes con tipo, semanas, días y notas, categoría de cada ejercicio por día, radar pentagonal del plan, copias de datos.
 - Familias de ejercicio: Muscular (14 grupos + tipo de carga), Movilidad (8 zonas), Flexibilidad (11 zonas).
 - Tipos de serie Muscular (14): Calent. (8-12), Aprox. (3-5), Hpf.RIR.3/2/1/0 (8-12), Fuerza Max. (3-5), Prueb.F.Max. (1), Resist. (15-20), Isométrico, Potencia, Pliométrica, Fallo (8-15), Drop-set. Movilidad: Calentamiento, Descarga. Flexibilidad: Flexibilidad.
@@ -9,7 +9,7 @@
 - Categoría del ejercicio en el día (solo ejercicios Muscular): Pot.-Plio, Isométrico, Resistencia, Hipertrófica, Fuerza Máxima. Por defecto "Sin categoría" (no cuenta en el radar). Se guarda en dia.categorias { idEjercicio: categoría }.
 - Radar del plan (al final de la vista del plan): pentágono con los 5 grupos; la escala llega hasta el grupo con más ejercicios; cada aparición de un ejercicio en un día cuenta una vez. Lista con número y porcentaje de cada categoría, aviso de ejercicios sin categoría y contador de ejercicios de Movilidad y Flexibilidad. Calentamiento y aproximación no entran.
 - JSON (formato 7) incluye ejercicios con familia, registros, planes con tipo, notas y categorías.
-- Estadísticas por ejercicio (v1.2.1): gráfica única con dos líneas (peso verde, repeticiones o segundos azul; ejes ajustados al rango, pueden salir decimales en el eje), un punto por día con el valor más alto. Filtro por tipo de serie agrupado (Hipertrofia = Hpf.RIR+Fallo+Drop-set; Resistencia; Fuerza máxima = Aprox.+Fuerza Max.+Prueb.F.Max.; Isométrico; Potencia y pliométrica; Calentamiento; Movilidad; Flexibilidad) y por fechas. Visible en la ficha del ejercicio y con "Ver gráficas" dentro de cada día del plan.
-- PDF del plan (v1.3): botón "Exportar PDF del plan" en la vista del plan. Estilo oscuro como la app, flujo continuo (corta donde toque), con cabecera, notas, semanas, días, ejercicios con grupo, carga y categoría, y radar final. Solo estructura (sin historial ni gráficas de ejercicio).
+- Estadísticas por ejercicio (v1.2.1): gráfica única con dos líneas (peso verde, repeticiones o segundos azul), un punto por día con el valor más alto. Filtro por tipo de serie agrupado (Hipertrofia = Hpf.RIR+Fallo+Drop-set; Resistencia; Fuerza máxima = Aprox.+Fuerza Max.+Prueb.F.Max.; Isométrico; Potencia y pliométrica; Calentamiento; Movilidad; Flexibilidad) y por fechas. Visible en la ficha del ejercicio y con "Ver gráficas" dentro de cada día del plan.
+- PDF del plan (v1.3.1): botón "Exportar PDF del plan" en la vista del plan. El PDF lo crea la propia app (sin ventana de imprimir), así que funciona en Chrome, DuckDuckGo, Firefox, etc., en PC y Android. Estilo oscuro como la app, flujo continuo (corta donde toque), cabecera, notas, semanas, días, ejercicios con grupo, carga y categoría, radar final y número de página. Solo estructura. Limitación: letra estándar (tildes y ñ valen; emojis salen como "?"). El PDF de ejercicios de Datos sigue usando imprimir.
 - Plan de versiones pendientes:
   - v1.4: PDF por ejercicio con gráficas.

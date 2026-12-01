@@ -75,30 +75,3 @@ textarea.nota-plan{min-height:60px;margin-bottom:10px;font-size:.95rem}
 .grafica{width:100%;height:auto;display:block;margin:8px 0 14px;background:#0b0b0c;border-radius:10px}
 #estadisticas-ejercicio select,.grafica-dia select{width:100%}
 .grafica-dia{margin-top:10px}
-
-/* PDF del plan (v1.3): mismo estilo oscuro de la app */
-@media print{
-  @page plan{size:A4;margin:12mm}
-  body.imprimiendo-plan,html:has(body.imprimiendo-plan){background:#0b0b0c !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  body.imprimiendo-plan #zona-impresion.pdf-plan{page:plan;display:block;background:#0b0b0c;color:#f2f2f3;padding:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .pdf-plan *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .pdf-marca{margin:0 0 4px;color:#4ade80;letter-spacing:.2em;font-weight:700;font-size:12px}
-  .pdf-titulo{margin:0 0 10px;font-size:26px;font-weight:700;color:#f2f2f3}
-  .pdf-plan .etiquetas{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
-  .pdf-plan .etiqueta{font-size:11px;padding:3px 10px;border-radius:20px;background:#222226;color:#9a9aa2}
-  .pdf-plan .etiqueta.acento{color:#4ade80}
-  .pdf-nota{color:#f2f2f3;background:#181a1c;border-left:3px solid #9a9aa2;padding:7px 10px;border-radius:6px;font-size:12px;margin:0 0 10px;white-space:pre-wrap}
-  .pdf-semana{margin-top:16px}
-  .pdf-semana-titulo{font-weight:700;font-size:17px;color:#4ade80;margin:0 0 8px;border:0;break-after:avoid;page-break-after:avoid}
-  .pdf-dia{background:#161618;border:1px solid #26262a;border-radius:12px;padding:12px;margin:0 0 10px;break-inside:avoid;page-break-inside:avoid}
-  .pdf-dia-titulo{font-weight:700;font-size:14px;margin:0 0 8px;color:#f2f2f3;border:0}
-  .pdf-ejercicio{display:flex;gap:10px;align-items:flex-start;background:#101012;border:1px solid #26262a;border-radius:10px;padding:8px 10px;margin:0 0 6px}
-  .pdf-num{flex:0 0 22px;height:22px;border-radius:50%;background:#222226;color:#4ade80;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
-  .pdf-ej-texto{flex:1}
-  .pdf-ej-nombre{margin:0 0 4px;font-weight:700;font-size:13px;color:#f2f2f3}
-  .pdf-ej-texto .etiquetas{margin:0}
-  .pdf-vacio{color:#9a9aa2;font-size:12px;margin:0 0 6px}
-  .pdf-resumen{margin-top:18px;break-inside:avoid;page-break-inside:avoid;background:#161618;border:1px solid #26262a;border-radius:12px;padding:14px}
-  .pdf-linea{margin:0 0 5px;font-size:12px;color:#f2f2f3}
-  .pdf-plan .radar{display:block;width:100%;max-width:340px;margin:8px auto 12px}
-}

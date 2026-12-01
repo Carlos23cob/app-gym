@@ -1,4 +1,4 @@
-// APP GYM v1.3 - PDF del plan con el estilo de la app (sobre v1.2.1: estadísticas por ejercicio)
+// APP GYM v1.3.1 - Estadísticas por ejercicio y PDF del plan creado por la propia app (funciona en cualquier navegador)
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
@@ -954,88 +954,306 @@ async function borrarRegistro(r) {
   pintarHistorial();
 }
 
-// ---------- PDF del plan (v1.3) ----------
-// Documento con el mismo estilo oscuro de la app: cabecera, semanas, días con sus ejercicios y radar final.
+// ---------- PDF propio del plan (v1.4.0) ----------
+// Crea el archivo PDF directamente (sin ventana de imprimir), así funciona en cualquier navegador.
+const PDF_ANCHO_N = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
+const PDF_ANCHO_B = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584];
+const PDF_ESPECIALES = { '–': 0x96, '—': 0x97, '…': 0x85, '€': 0x80, '’': 0x27, '‘': 0x27, '“': 0x22, '”': 0x22, '●': 0x95, '•': 0x95 };
+
+// Convierte un texto a caracteres de 1 byte (codificación WinAnsi). Lo que no se puede escribir se cambia por "?"
+function pdfCodifica(texto) {
+  let s = '';
+  for (const ch of String(texto === null || texto === undefined ? '' : texto).replace(/\r/g, '')) {
+    const c = ch.codePointAt(0);
+    if (ch === '\n') s += '\n';
+    else if (PDF_ESPECIALES[ch]) s += String.fromCharCode(PDF_ESPECIALES[ch]);
+    else if (c >= 32 && c <= 126) s += ch;
+    else if (c >= 160 && c <= 255) s += ch;
+    else s += '?';
+  }
+  return s;
+}
+function pdfAnchoCar(b, negrita) {
+  const tabla = negrita ? PDF_ANCHO_B : PDF_ANCHO_N;
+  if (b >= 32 && b <= 126) return tabla[b - 32];
+  if (b === 0x95) return 350;
+  if (b === 0x96) return 556;
+  if (b === 0x97 || b === 0x85) return 1000;
+  const especiales = { 183: 278, 176: 400, 186: 365, 170: 370, 215: 584, 191: 611, 161: 333 };
+  if (especiales[b]) return especiales[b];
+  const base = String.fromCharCode(b).normalize('NFD').charAt(0);
+  const cb = base.charCodeAt(0);
+  if (cb >= 32 && cb <= 126) return tabla[cb - 32];
+  return 556;
+}
+function pdfAncho(texto, negrita, tam) {
+  let t = 0;
+  for (let i = 0; i < texto.length; i++) t += pdfAnchoCar(texto.charCodeAt(i), negrita);
+  return t * tam / 1000;
+}
+function pdfEscapa(texto) {
+  let s = '';
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto.charCodeAt(i), ch = texto.charAt(i);
+    if (ch === '(' || ch === ')' || ch === '\\') s += '\\' + ch;
+    else if (c < 32 || c > 126) s += '\\' + ('00' + c.toString(8)).slice(-3);
+    else s += ch;
+  }
+  return s;
+}
+// Parte un texto en líneas que quepan en "ancho"
+function pdfLineas(texto, negrita, tam, ancho) {
+  const res = [];
+  pdfCodifica(texto).split('\n').forEach(parrafo => {
+    let actual = '';
+    parrafo.split(' ').forEach(pal => {
+      let palabra = pal;
+      while (pdfAncho(palabra, negrita, tam) > ancho) {
+        let corte = palabra.length - 1;
+        while (corte > 1 && pdfAncho(palabra.slice(0, corte), negrita, tam) > ancho) corte--;
+        if (actual) { res.push(actual); actual = ''; }
+        res.push(palabra.slice(0, corte));
+        palabra = palabra.slice(corte);
+      }
+      const prueba = actual ? actual + ' ' + palabra : palabra;
+      if (actual && pdfAncho(prueba, negrita, tam) > ancho) { res.push(actual); actual = palabra; } else actual = prueba;
+    });
+    res.push(actual);
+  });
+  return res;
+}
+
+function crearPdfPlan(plan) {
+  const PW = 595.28, PH = 841.89, M = 36, CW = PW - 2 * M;
+  const COL = { fondo: '#0b0b0c', tarjeta: '#161618', borde: '#26262a', texto: '#f2f2f3', gris: '#9a9aa2', acento: '#4ade80', interna: '#101012', etq: '#222226', nota: '#181a1c', rejilla: '#3a3a40', radar: '#285d3c' };
+  const f = n => (Math.round(n * 100) / 100).toString();
+  const rgb = h => [1, 3, 5].map(i => f(parseInt(h.slice(i, i + 2), 16) / 255)).join(' ');
+  const paginas = [];
+  let ops = null, y = M;
+
+  function nuevaPagina() {
+    ops = [rgb(COL.fondo) + ' rg 0 0 ' + f(PW) + ' ' + f(PH) + ' re f'];
+    paginas.push(ops);
+    y = M;
+  }
+  function asegura(h) { if (y + h > PH - M) nuevaPagina(); }
+  function trazo(x, yy, w, h, r) {
+    const k = 0.5523 * r;
+    return [f(x + r), f(yy), 'm', f(x + w - r), f(yy), 'l', f(x + w - r + k), f(yy), f(x + w), f(yy + r - k), f(x + w), f(yy + r), 'c',
+      f(x + w), f(yy + h - r), 'l', f(x + w), f(yy + h - r + k), f(x + w - r + k), f(yy + h), f(x + w - r), f(yy + h), 'c',
+      f(x + r), f(yy + h), 'l', f(x + r - k), f(yy + h), f(x), f(yy + h - r + k), f(x), f(yy + h - r), 'c',
+      f(x), f(yy + r), 'l', f(x), f(yy + r - k), f(x + r - k), f(yy), f(x + r), f(yy), 'c h'].join(' ');
+  }
+  // Rectángulo con esquinas redondeadas; (x, arriba) en coordenadas desde el borde superior
+  function caja(x, arriba, w, h, relleno, borde, r) {
+    let s = rgb(relleno) + ' rg ';
+    if (borde) s += rgb(borde) + ' RG 0.8 w ';
+    s += trazo(x, PH - arriba - h, w, h, r || 0) + (borde ? ' B' : ' f');
+    ops.push(s);
+  }
+  function circulo(cx, cyArriba, r, relleno) {
+    const cy = PH - cyArriba, k = 0.5523 * r;
+    ops.push(rgb(relleno) + ' rg ' + [f(cx + r), f(cy), 'm', f(cx + r), f(cy + k), f(cx + k), f(cy + r), f(cx), f(cy + r), 'c',
+      f(cx - k), f(cy + r), f(cx - r), f(cy + k), f(cx - r), f(cy), 'c', f(cx - r), f(cy - k), f(cx - k), f(cy - r), f(cx), f(cy - r), 'c',
+      f(cx + k), f(cy - r), f(cx + r), f(cy - k), f(cx + r), f(cy), 'c f'].join(' '));
+  }
+  function texto(t, x, base, tam, negrita, color, sep) {
+    ops.push('BT /' + (negrita ? 'F2' : 'F1') + ' ' + f(tam) + ' Tf ' + rgb(color) + ' rg ' + (sep ? f(sep) + ' Tc ' : '') +
+      f(x) + ' ' + f(PH - base) + ' Td (' + pdfEscapa(t) + ') Tj' + (sep ? ' 0 Tc' : '') + ' ET');
+  }
+  function linea(x1, y1, x2, y2, color, grosor) {
+    ops.push(rgb(color) + ' RG ' + f(grosor) + ' w ' + f(x1) + ' ' + f(PH - y1) + ' m ' + f(x2) + ' ' + f(PH - y2) + ' l S');
+  }
+  function poligono(pts, relleno, borde) {
+    const trazoP = pts.map((p, i) => f(p[0]) + ' ' + f(PH - p[1]) + (i ? ' l' : ' m')).join(' ') + ' h';
+    let s = '';
+    if (relleno) s += rgb(relleno) + ' rg ';
+    if (borde) s += rgb(borde) + ' RG 1.4 w ';
+    ops.push(s + trazoP + (relleno && borde ? ' B' : (relleno ? ' f' : ' S')));
+  }
+  // Etiquetas redondeadas (como en la app). Devuelve el alto que ocupan.
+  function etiquetas(lista, x0, arriba, ancho, dibuja) {
+    const tam = 8, alto = 15, hueco = 4;
+    let cx = x0, fila = 0;
+    lista.forEach(([txt, acento]) => {
+      const t = pdfCodifica(txt);
+      const w = pdfAncho(t, false, tam) + 14;
+      if (cx + w > x0 + ancho && cx > x0) { cx = x0; fila++; }
+      if (dibuja) {
+        const top = arriba + fila * (alto + hueco);
+        caja(cx, top, w, alto, COL.etq, null, 7.5);
+        texto(t, cx + 7, top + 10.5, tam, false, acento ? COL.acento : COL.gris);
+      }
+      cx += w + hueco;
+    });
+    return (fila + 1) * (alto + hueco) - hueco;
+  }
+  function nota(txt) {
+    const lineas = pdfLineas(txt, false, 10, CW - 26);
+    const h = lineas.length * 13 + 12;
+    asegura(h + 6);
+    caja(M, y, CW, h, COL.nota, null, 6);
+    caja(M, y, 3, h, COL.gris, null, 0);
+    lineas.forEach((l, i) => texto(l, M + 12, y + 6 + 10 + i * 13, 10, false, COL.texto));
+    y += h + 8;
+  }
+
+  function prepararDia(dia) {
+      const W = CW - 24, xi = M + 12, wTexto = W - 38;
+      const lineasNota = dia.notas ? pdfLineas('Nota: ' + dia.notas, false, 9.5, W - 14) : [];
+      const hNota = lineasNota.length ? lineasNota.length * 12.5 + 10 + 6 : 0;
+      const filas = dia.ejercicios.map((id, pos) => {
+        const ej = ejercicioPorId(id);
+        const nombre = pdfLineas(ej ? ej.nombre : 'Ejercicio borrado', true, 10.5, wTexto);
+        let etq = [];
+        if (ej) {
+          if (familiaDe(ej) !== 'Muscular') etq.push([familiaDe(ej), false]);
+          etq.push([ej.grupo, false]);
+          if (ej.carga) etq.push([ej.carga, false]);
+          const cat = familiaDe(ej) === 'Muscular' ? categoriaDe(dia, id) : '';
+          if (cat) etq.push([cat, true]);
+        }
+        const hEtq = etq.length ? etiquetas(etq, 0, 0, wTexto, false) : 0;
+        const h = 8 + nombre.length * 13 + (hEtq ? 3 + hEtq : 0) + 8;
+        return { pos, nombre, etq, h };
+      });
+      const hFilas = filas.length ? filas.reduce((t, r) => t + r.h + 5, 0) : 16;
+      const H = 12 + 18 + hNota + hFilas + 7;
+    return { W, xi, wTexto, filas, lineasNota, H, unidad: H <= PH - 2 * M };
+  }
+
+  // ----- Portada del plan -----
+  nuevaPagina();
+  texto('APP GYM', M, y + 10, 10, true, COL.acento, 2.5);
+  y += 20;
+  pdfLineas(plan.nombre, true, 24, CW).forEach(l => { texto(l, M, y + 22, 24, true, COL.texto); y += 29; });
+  y += 4;
+  const hoy = fechaBonita(new Date().toLocaleDateString('sv-SE'));
+  const etqPlan = [[tipoPlanDe(plan), true],
+    [plan.semanas.length + (plan.semanas.length === 1 ? ' semana' : ' semanas'), false],
+    [totalDias(plan) + (totalDias(plan) === 1 ? ' día' : ' días'), false],
+    ['Exportado el ' + hoy, false]];
+  y += etiquetas(etqPlan, M, y, CW, true) + 10;
+  if (plan.notas) nota(plan.notas);
+
+  // ----- Semanas y días -----
+  plan.semanas.forEach((sem, s) => {
+    const primero = sem.dias.length ? prepararDia(sem.dias[0]) : null;
+    asegura(30 + (sem.notas ? 40 : 0) + (primero ? (primero.unidad ? primero.H : 90) : 20));
+    y += 6;
+    texto('Semana ' + (s + 1), M, y + 14, 15, true, COL.acento);
+    y += 24;
+    if (sem.notas) nota('Notas de la semana: ' + sem.notas);
+
+    sem.dias.forEach((dia, d) => {
+      const { W, xi, wTexto, filas, lineasNota, H, unidad } = prepararDia(dia);
+      asegura(unidad ? H : 90);
+      const yIni = y;
+      if (unidad) { caja(M, y, CW, H, COL.tarjeta, COL.borde, 10); y += 12; }
+      texto('Día ' + (d + 1) + ' · ' + dia.tipo, xi, y + 11, 12, true, COL.texto);
+      y += 18;
+      if (lineasNota.length) {
+        const h = lineasNota.length * 12.5 + 10;
+        caja(xi, y, W, h, COL.nota, null, 5);
+        caja(xi, y, 3, h, COL.gris, null, 0);
+        lineasNota.forEach((l, i) => texto(l, xi + 10, y + 5 + 9 + i * 12.5, 9.5, false, COL.texto));
+        y += h + 6;
+      }
+      if (!filas.length) { texto('Sin ejercicios.', xi, y + 10, 9.5, false, COL.gris); y += 16; }
+      filas.forEach(r => {
+        if (!unidad && y + r.h > PH - M) nuevaPagina();
+        caja(xi, y, W, r.h, COL.interna, COL.borde, 8);
+        circulo(xi + 17, y + 17, 8.5, COL.etq);
+        const num = String(r.pos + 1);
+        texto(num, xi + 17 - pdfAncho(num, true, 8) / 2, y + 20, 8, true, COL.acento);
+        r.nombre.forEach((l, i) => texto(l, xi + 34, y + 8 + 9.5 + i * 13, 10.5, true, COL.texto));
+        if (r.etq.length) etiquetas(r.etq, xi + 34, y + 8 + r.nombre.length * 13 + 3, wTexto, true);
+        y += r.h + 5;
+      });
+      if (unidad) y = yIni + H;
+      y += 10;
+    });
+  });
+
+  // ----- Resumen con radar -----
+  const est = calcularEstadisticasPlan(plan);
+  const lineasResumen = CATEGORIAS.map(c => c + ': ' + est.conteo[c] + ' ejercicio(s) · ' + (est.total ? Math.round(est.conteo[c] * 100 / est.total) : 0) + ' %');
+  if (est.sinCategoria > 0) lineasResumen.push('Sin categoría (no cuentan en el radar): ' + est.sinCategoria);
+  lineasResumen.push('Movilidad: ' + est.movilidad + ' ejercicio(s) · Flexibilidad: ' + est.flexibilidad + ' ejercicio(s)');
+  const alturaRadar = 250;
+  const HR = 14 + 18 + 16 + alturaRadar + lineasResumen.length * 15 + 10;
+  asegura(HR + 10);
+  caja(M, y, CW, HR, COL.tarjeta, COL.borde, 10);
+  texto('Resumen del plan', M + 14, y + 25, 13, true, COL.acento);
+  texto('Ejercicios musculares por categoría, sumando todos los días del plan.', M + 14, y + 40, 9, false, COL.gris);
+  const cx = PW / 2, cy = y + 48 + alturaRadar / 2, R = 85, n = CATEGORIAS.length;
+  const maximo = Math.max(1, ...CATEGORIAS.map(c => est.conteo[c]));
+  const punto = (i, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+  for (let nivel = 1; nivel <= 4; nivel++) poligono(CATEGORIAS.map((c, i) => punto(i, R * nivel / 4)), null, COL.rejilla);
+  CATEGORIAS.forEach((c, i) => { const p = punto(i, R); linea(cx, cy, p[0], p[1], COL.rejilla, 0.8); });
+  if (est.total > 0) poligono(CATEGORIAS.map((c, i) => punto(i, R * est.conteo[c] / maximo)), COL.radar, COL.acento);
+  CATEGORIAS.forEach((c, i) => {
+    const p = punto(i, R + 14);
+    const t = pdfCodifica(c + ' (' + est.conteo[c] + ')');
+    const w = pdfAncho(t, false, 9);
+    const x = p[0] < cx - 8 ? p[0] - w : (p[0] > cx + 8 ? p[0] : p[0] - w / 2);
+    texto(t, x, p[1] + 3, 9, false, COL.texto);
+  });
+  lineasResumen.forEach((l, i) => texto(l, M + 14, y + 48 + alturaRadar + 12 + i * 15, 10, false, i < CATEGORIAS.length ? COL.texto : COL.gris));
+  y += HR + 10;
+
+  // ----- Número de página -----
+  paginas.forEach((p, i) => {
+    ops = p;
+    const t = 'APP GYM · ' + pdfCodifica(plan.nombre).slice(0, 40) + ' · Página ' + (i + 1) + ' de ' + paginas.length;
+    texto(t, PW / 2 - pdfAncho(t, false, 8) / 2, PH - 18, 8, false, COL.gris);
+  });
+
+  // ----- Montaje del archivo PDF -----
+  const cuerpos = [];
+  cuerpos[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+  cuerpos[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  cuerpos[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  const kids = [];
+  paginas.forEach((p, i) => {
+    const contenido = p.join('\n');
+    const nC = 5 + i * 2, nP = 6 + i * 2;
+    cuerpos[nC] = '<< /Length ' + contenido.length + ' >>\nstream\n' + contenido + '\nendstream';
+    cuerpos[nP] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f(PW) + ' ' + f(PH) + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + nC + ' 0 R >>';
+    kids.push(nP + ' 0 R');
+  });
+  cuerpos[2] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + paginas.length + ' >>';
+  let pdf = '%PDF-1.4\n';
+  const pos = [];
+  for (let i = 1; i < cuerpos.length; i++) {
+    pos[i] = pdf.length;
+    pdf += i + ' 0 obj\n' + cuerpos[i] + '\nendobj\n';
+  }
+  const inicioXref = pdf.length;
+  pdf += 'xref\n0 ' + cuerpos.length + '\n0000000000 65535 f \n';
+  for (let i = 1; i < cuerpos.length; i++) pdf += ('0000000000' + pos[i]).slice(-10) + ' 00000 n \n';
+  pdf += 'trailer\n<< /Size ' + cuerpos.length + ' /Root 1 0 R >>\nstartxref\n' + inicioXref + '\n%%EOF';
+  return pdf;
+}
+
 function exportarPdfPlan() {
   const p = planAbierto;
   if (!p) return;
-  const zona = $('zona-impresion');
-  zona.textContent = '';
-  zona.className = 'pdf-plan';
-  const fechaHoyTxt = fechaBonita(new Date().toLocaleDateString('sv-SE'));
-
-  zona.appendChild(crear('p', 'pdf-marca', 'APP GYM'));
-  zona.appendChild(crear('div', 'pdf-titulo', p.nombre));
-  zona.appendChild(etiquetas([
-    [tipoPlanDe(p), true],
-    [p.semanas.length + (p.semanas.length === 1 ? ' semana' : ' semanas'), false],
-    [totalDias(p) + (totalDias(p) === 1 ? ' día' : ' días'), false],
-    ['Exportado el ' + fechaHoyTxt, false]
-  ]));
-  if (p.notas) zona.appendChild(crear('p', 'pdf-nota', p.notas));
-
-  p.semanas.forEach((sem, s) => {
-    const bloque = crear('section', 'pdf-semana');
-    bloque.appendChild(crear('div', 'pdf-semana-titulo', 'Semana ' + (s + 1)));
-    if (sem.notas) bloque.appendChild(crear('p', 'pdf-nota', 'Notas de la semana: ' + sem.notas));
-    sem.dias.forEach((dia, d) => {
-      const tarjeta = crear('div', 'pdf-dia');
-      tarjeta.appendChild(crear('div', 'pdf-dia-titulo', 'Día ' + (d + 1) + ' · ' + dia.tipo));
-      if (dia.notas) tarjeta.appendChild(crear('p', 'pdf-nota', 'Nota: ' + dia.notas));
-      if (!dia.ejercicios.length) {
-        tarjeta.appendChild(crear('p', 'pdf-vacio', 'Sin ejercicios.'));
-      } else {
-        dia.ejercicios.forEach((id, pos) => {
-          const ej = ejercicioPorId(id);
-          const fila = crear('div', 'pdf-ejercicio');
-          fila.appendChild(crear('span', 'pdf-num', String(pos + 1)));
-          const texto = crear('div', 'pdf-ej-texto');
-          texto.appendChild(crear('p', 'pdf-ej-nombre', ej ? ej.nombre : 'Ejercicio borrado'));
-          if (ej) {
-            const et = [[ej.grupo, false]];
-            if (familiaDe(ej) !== 'Muscular') et.unshift([familiaDe(ej), false]);
-            if (ej.carga) et.push([ej.carga, false]);
-            const cat = familiaDe(ej) === 'Muscular' ? categoriaDe(dia, id) : '';
-            if (cat) et.push([cat, true]);
-            texto.appendChild(etiquetas(et));
-          }
-          fila.appendChild(texto);
-          tarjeta.appendChild(fila);
-        });
-      }
-      bloque.appendChild(tarjeta);
-    });
-    zona.appendChild(bloque);
-  });
-
-  // Radar final con el resumen por categorías
-  const est = calcularEstadisticasPlan(p);
-  const resumen = crear('section', 'pdf-resumen');
-  resumen.appendChild(crear('div', 'pdf-semana-titulo', 'Resumen del plan'));
-  resumen.appendChild(crear('p', 'pdf-nota', 'Ejercicios musculares por categoría, sumando todos los días del plan.'));
-  resumen.appendChild(dibujarRadar(est));
-  CATEGORIAS.forEach(c => {
-    const pct = est.total ? Math.round(est.conteo[c] * 100 / est.total) : 0;
-    resumen.appendChild(crear('p', 'pdf-linea', c + ': ' + est.conteo[c] + ' ejercicio(s) · ' + pct + ' %'));
-  });
-  if (est.sinCategoria > 0) resumen.appendChild(crear('p', 'pdf-vacio', 'Sin categoría (no cuentan en el radar): ' + est.sinCategoria));
-  resumen.appendChild(crear('p', 'pdf-linea', 'Movilidad: ' + est.movilidad + ' ejercicio(s) · Flexibilidad: ' + est.flexibilidad + ' ejercicio(s)'));
-  zona.appendChild(resumen);
-
-  const titulo = document.title;
-  document.title = 'APP GYM - ' + p.nombre;
-  document.body.classList.add('imprimiendo-plan');
-  const limpiar = () => {
-    document.body.classList.remove('imprimiendo-plan');
-    zona.className = '';
-    zona.textContent = '';
-    document.title = titulo;
-    window.removeEventListener('afterprint', limpiar);
-  };
-  window.addEventListener('afterprint', limpiar);
-  setTimeout(() => window.print(), 300);
+  const msg = $('mensaje-pdf-plan');
+  try {
+    const pdf = crearPdfPlan(p);
+    const slug = quitaTildes(p.nombre).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'plan';
+    const nombre = 'app-gym-plan-' + slug + '-' + new Date().toLocaleDateString('sv-SE') + '.pdf';
+    descargar(nombre, pdf, 'application/pdf');
+    msg.textContent = 'PDF creado: ' + nombre + '\nBúscalo en la carpeta Descargas de tu dispositivo.';
+    msg.className = 'mensaje';
+  } catch (err) {
+    msg.textContent = 'No se pudo crear el PDF de este plan.';
+    msg.className = 'mensaje error';
+  }
 }
 $('btn-pdf-plan').onclick = exportarPdfPlan;
+// FIN PDF propio
 
 cargar();
 
