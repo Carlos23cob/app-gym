@@ -1,8 +1,9 @@
-:root{--fondo:#0b0b0c;--tarjeta:#161618;--borde:#26262a;--texto:#f2f2f3;--gris:#9a9aa2;--acento:#4ade80;--peligro:#f87171}
+:root{--fondo:#0b0b0c;--tarjeta:#161618;--borde:#26262a;--texto:#f2f2f3;--gris:#9a9aa2;--acento:#ef4444;--peligro:#f87171}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--fondo);color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .cabecera{position:sticky;top:0;background:var(--fondo);border-bottom:1px solid var(--borde);padding:14px 16px;text-align:center;z-index:5}
-.cabecera h1{margin:0;font-size:1.3rem;letter-spacing:.15em}
+.cabecera h1{margin:0;font-size:1.3rem;letter-spacing:.15em;font-weight:800;display:inline-flex;align-items:center;gap:10px}
+.logo-leon{height:1.7em;width:auto;display:block}
 .boton-cabecera{position:absolute;right:12px;top:50%;transform:translateY(-50%);min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--borde);background:var(--tarjeta);color:var(--acento);font-size:.95rem;font-weight:600;cursor:pointer}
 .contenido{max-width:720px;margin:0 auto;padding:16px 16px 100px}
 .vista{display:none}.vista.activa{display:block}
@@ -19,7 +20,7 @@ h4{margin:18px 0 10px}
 .pestana{flex:1;min-height:60px;background:none;border:0;color:var(--gris);font-size:1rem;font-weight:600;cursor:pointer;border-top:3px solid transparent}
 .pestana.activa{color:var(--acento);border-top-color:var(--acento)}
 .boton{min-height:50px;padding:0 20px;border-radius:12px;border:1px solid var(--borde);background:var(--tarjeta);color:var(--texto);font-size:1rem;font-weight:600;cursor:pointer}
-.boton.principal{background:var(--acento);color:#06210f;border-color:var(--acento)}
+.boton.principal{background:#dc2626;color:#fff;border-color:#dc2626}
 .boton.peligro{color:var(--peligro)}
 .boton.ancho{width:100%;display:block;margin-bottom:10px}
 .boton:disabled{opacity:.45;cursor:not-allowed}

@@ -1,4 +1,4 @@
-// Base de datos local (IndexedDB) de APP GYM
+// Base de datos local (IndexedDB) de NEMEA (el nombre interno "app-gym" no se cambia para no perder datos)
 // Guarda ejercicios, registros y planes de entrenamiento dentro del navegador de este dispositivo.
 const BD = {
   abrir() {
@@ -21,7 +21,7 @@ const BD = {
           bd.deleteObjectStore('entrenamientos');
         }
       };
-      p.onblocked = () => alert('Cierra las otras pestañas o ventanas de APP GYM y recarga la página.');
+      p.onblocked = () => alert('Cierra las otras pestañas o ventanas de NEMEA y recarga la página.');
       p.onsuccess = () => {
         const bd = p.result;
         bd.onversionchange = () => bd.close();

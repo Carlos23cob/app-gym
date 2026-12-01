@@ -1,4 +1,4 @@
-// APP GYM v1.1 - Exportar e importar datos
+// NEMEA v1.5 - Exportar e importar datos
 const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 function fechaHoy() { return new Date().toLocaleDateString('sv-SE'); }
 function mensaje(texto, error) {
@@ -52,7 +52,7 @@ $('btn-exp-json').onclick = async () => {
   const reg = await BD.todosRegistros();
   const pl = await BD.todosPlanes();
   const copia = { app: 'APP GYM', formato: 7, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl };
-  descargar('app-gym-copia-' + fechaHoy() + '.json', JSON.stringify(copia, null, 2), 'application/json');
+  descargar('nemea-copia-' + fechaHoy() + '.json', JSON.stringify(copia, null, 2), 'application/json');
   mensaje('Copia exportada: ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + pl.length + ' entrenamientos.\nBusca el archivo en Descargas.');
 };
 
@@ -87,7 +87,7 @@ $('archivo-json').onchange = async ev => {
     await cargar();
     mensaje('Copia importada: ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + pl.length + ' entrenamientos.');
   } catch (e) {
-    mensaje('El archivo no es una copia válida de APP GYM. No se ha cambiado nada.', true);
+    mensaje('El archivo no es una copia válida de NEMEA. No se ha cambiado nada.', true);
   }
 };
 
@@ -98,7 +98,7 @@ $('btn-exp-csv').onclick = async () => {
   const lista = (await BD.todos()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const filas = [['nombre', 'familia', 'grupo', 'carga', 'notas']];
   lista.forEach(e => filas.push([e.nombre, familiaDe(e), e.grupo, e.carga || '', e.notas || '']));
-  descargar('app-gym-ejercicios-' + fechaHoy() + '.csv', '\ufeff' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+  descargar('nemea-ejercicios-' + fechaHoy() + '.csv', '\ufeff' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
   mensaje('CSV de ejercicios exportado: ' + lista.length + ' ejercicios.');
 };
 
@@ -110,7 +110,7 @@ $('btn-exp-csv-registros').onclick = async () => {
   const vacio = v => (v === null || v === undefined ? '' : v);
   const filas = [['fecha', 'ejercicio', 'serie', 'peso_kg', 'repeticiones', 'segundos', 'tipo_serie', 'notas']];
   reg.forEach(r => filas.push([r.fecha, nombres.get(r.ejercicioId) || 'Ejercicio borrado', r.serie, vacio(r.peso), vacio(r.reps), vacio(r.segundos), r.tipo, r.notas || '']));
-  descargar('app-gym-registros-' + fechaHoy() + '.csv', '\ufeff' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+  descargar('nemea-registros-' + fechaHoy() + '.csv', '\ufeff' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
   mensaje('CSV de registros exportado: ' + reg.length + ' series.');
 };
 
@@ -178,7 +178,7 @@ $('btn-exp-pdf').onclick = async () => {
   if (lista.length === 0) { mensaje('No hay ejercicios para exportar.', true); return; }
   const zona = $('zona-impresion');
   zona.textContent = '';
-  const h1 = document.createElement('h1'); h1.textContent = 'APP GYM - Ejercicios';
+  const h1 = document.createElement('h1'); h1.textContent = 'NEMEA - Ejercicios';
   const f = document.createElement('div'); f.className = 'fecha'; f.textContent = 'Fecha: ' + fechaHoy() + ' · Total: ' + lista.length;
   zona.append(h1, f);
   FAMILIAS.forEach(familia => {

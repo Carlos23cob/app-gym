@@ -1,4 +1,4 @@
-// APP GYM v1.4 - Estadísticas, PDF del plan y PDF del ejercicio con gráficas (PDF creado por la propia app)
+// NEMEA v1.5 - Tema rojo y blanco, nombre NEMEA con el león (incluye estadísticas y PDF del plan y del ejercicio)
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
@@ -376,7 +376,7 @@ function dibujarRadar(est) {
   });
   if (est.total > 0) {
     const datos = CATEGORIAS.map((c, i) => punto(i, R * est.conteo[c] / maximo).map(v => v.toFixed(1)).join(',')).join(' ');
-    svg.appendChild(elSvg('polygon', { points: datos, fill: 'rgba(74,222,128,0.35)', stroke: '#4ade80', 'stroke-width': '2' }));
+    svg.appendChild(elSvg('polygon', { points: datos, fill: 'rgba(239,68,68,0.35)', stroke: '#ef4444', 'stroke-width': '2' }));
   }
   CATEGORIAS.forEach((c, i) => {
     const [x, y] = punto(i, R + 22);
@@ -698,7 +698,7 @@ function pintarHistorial() {
 }
 
 
-// ---------- Estadísticas del ejercicio (v1.2) ----------
+// ---------- Estadísticas del ejercicio ----------
 const RANGOS_STATS = [['todo','Todo el historial'],['30','Últimos 30 días'],['90','Últimos 3 meses'],['180','Últimos 6 meses'],['365','Último año']];
 let statsModal = { grupo: '', rango: 'todo' };   // filtros de la ficha del ejercicio
 const statsDia = {};                              // filtros de las gráficas dentro de un día del plan (por ejercicio)
@@ -755,12 +755,12 @@ function dibujarGraficaEjercicio(puntos, unidad) {
     const y = mt + alto * i / 4;
     svg.appendChild(elSvg('line', { x1: ml, y1: y, x2: W - mr, y2: y, stroke: '#26262a', 'stroke-width': '1' }));
     if (ePeso) {
-      const t = elSvg('text', { x: ml - 5, y: y + 4, 'text-anchor': 'end', fill: '#4ade80', 'font-size': '10' });
+      const t = elSvg('text', { x: ml - 5, y: y + 4, 'text-anchor': 'end', fill: '#ef4444', 'font-size': '10' });
       t.textContent = numBonito(ePeso.max - (ePeso.max - ePeso.min) * i / 4);
       svg.appendChild(t);
     }
     if (eVal) {
-      const t = elSvg('text', { x: W - mr + 5, y: y + 4, 'text-anchor': 'start', fill: '#60a5fa', 'font-size': '10' });
+      const t = elSvg('text', { x: W - mr + 5, y: y + 4, 'text-anchor': 'start', fill: '#f2f2f3', 'font-size': '10' });
       t.textContent = numBonito(eVal.max - (eVal.max - eVal.min) * i / 4);
       svg.appendChild(t);
     }
@@ -772,8 +772,8 @@ function dibujarGraficaEjercicio(puntos, unidad) {
     if (pts.length > 1) svg.appendChild(elSvg('polyline', { points: pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' '), fill: 'none', stroke: color, 'stroke-width': '2.5', 'stroke-linejoin': 'round' }));
     pts.forEach(q => svg.appendChild(elSvg('circle', { cx: q[0].toFixed(1), cy: q[1].toFixed(1), r: '4', fill: color })));
   };
-  linea('peso', ePeso, '#4ade80');
-  linea('valor', eVal, '#60a5fa');
+  linea('peso', ePeso, '#ef4444');
+  linea('valor', eVal, '#f2f2f3');
   const etiquetaX = (i, ancla) => {
     const t = elSvg('text', { x: xDe(i), y: H - mb + 16, 'text-anchor': ancla, fill: '#9a9aa2', 'font-size': '10' });
     const f = puntos[i].fecha.split('-');
@@ -782,9 +782,9 @@ function dibujarGraficaEjercicio(puntos, unidad) {
   };
   if (puntos.length === 1) etiquetaX(0, 'middle');
   else { etiquetaX(0, 'start'); etiquetaX(puntos.length - 1, 'end'); }
-  const lp = elSvg('text', { x: ml, y: 12, 'text-anchor': 'start', fill: '#4ade80', 'font-size': '11' });
+  const lp = elSvg('text', { x: ml, y: 12, 'text-anchor': 'start', fill: '#ef4444', 'font-size': '11' });
   lp.textContent = '● Peso (kg)';
-  const lv = elSvg('text', { x: W - mr, y: 12, 'text-anchor': 'end', fill: '#60a5fa', 'font-size': '11' });
+  const lv = elSvg('text', { x: W - mr, y: 12, 'text-anchor': 'end', fill: '#f2f2f3', 'font-size': '11' });
   lv.textContent = '● ' + (unidad === 's' ? 'Segundos' : 'Repeticiones');
   svg.append(lp, lv);
   return svg;
@@ -954,11 +954,13 @@ async function borrarRegistro(r) {
   pintarHistorial();
 }
 
-// ---------- Motor de PDF propio (v1.3.1 / v1.4) ----------
+// ---------- Motor de PDF propio ----------
 // Crea el archivo PDF directamente (sin ventana de imprimir), así funciona en cualquier navegador.
 const PDF_ANCHO_N = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
 const PDF_ANCHO_B = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584];
 const PDF_ESPECIALES = { '–': 0x96, '—': 0x97, '…': 0x85, '€': 0x80, '’': 0x27, '‘': 0x27, '“': 0x22, '”': 0x22, '●': 0x95, '•': 0x95 };
+// Silueta del león (imagen de 1 bit) para la cabecera de los PDF
+const PDF_LEON = { w: 135, h: 170, hex: 'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFDFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF1FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFE3FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC7FE3FFFFFFFFFFFFFFFFFFFFFFFFFFFFF87F80000003FFFFFFFFFFFFFFFFFFFFFFF0FF0000000FFFFFFFFFFFFFFFFFFFFFFFE1FC000000FFFFFFFFFFFFFFFFFFFFFFFFC1F000000FFFFFFFFFFFFFFFFFFFFFFFFF83C000007FFFFC7FFFFFFFFFFFFFFFFFFF07800007FC0001FFFFFFFFFFFFFFFFFFFC0E00007FC0001FFFFFFFFFFFFFFFFFFFF80C0003FC0001FFFFFFFFFFFFFFFFFFFFF01C003FE0000FFFFFFFFFFFFFFFFFFFFFE038007E0000FFFFFFFFFFFFFFFFFFFFFFC03000FC000FFC00FFFFFFFFFFFFFFFFFB807000F000FC000007FFFFFFFFFFFFFFF300E001F802000000003FFFFFFFFFFFFFF300E003FF000000000007FFFFFFFFFFFFE701C007FFE000000000FFFFFFFFFFFFFFE7038007C7F80000000FFFFFFFFFFFFFFFC703800F80FC000000FFFFFFFFFFFFFFFFC707011F001C00001FFFFFFFFFFFFFFFFF860F033C000E0001FDFFFFFFFFFFFFFFFF060E0F38000E003FE07FFFFFFFFFFFFFFF061E1E70000E03FF000FFFFFFFFFFFFFFF863C3EE0200E7FFC0003FFFFFFFFFFFFFFCE38FFE06007FFE000007FFFFFFFFFFFFECE79FFE0E307FF0000001FFFFFFFFFFFFE6EF3FFE1CF87F80000000FFFFFFFFFFFFE7CFFFFE3FF87C000000007FFFFFFFFFFFE3DFFDFE7FF87C000000003FFFFFFFFFFFC3FF8C7EFFFC3F000000001FFFFFFFFFFFC7FC061FFFF83FE00000000FFFFFFFFFFFCFE00707FFF83FF800000007FFFFFFFFFFDFC00381FFF07FFE00000003FFFFFFFFFFF78001807FF07FFF80000001FFFFFFFFFFE70001C03FF0FFFFE0000000FFFFFFFFFFCE0000E01FF0FFFFF80000007FFFFFFFFF9C0000601FF1FFFDFF00C0003FFFFFFFFF380000300FF1FFFE7FC078001FFFFFFFFE300000380FFBFFFF9FE03F000FFFFFFFFC6000001C07FBFFFFC7F01FE007FFFFFFF8C080001C03FFFFFFF1F80FFC03FFFFFFF18300003E03FFF8FFF87C07FF81FFFFFFE30600007F01FFFC0FFC1E03FFF0FFFFFFC20C0001FF00EFFC01FF0701FFFE7FFFFF840C0003FF80F3FE001F81807FFFFFFFFFCC18000FFFC071FF000FE0603FFFFFFFFFCC1BC01FFF6078FF8003F0301FFFFFFFFFDE1FFFFFFF20383FC001F8000FFFFFFFFFD3FFFFFFFF801C1FE000FE0007FFFFFFFFE1DC1DFFFF801C0FF0003F0003FFFFFFFFC09C3B1FFF800E07F8001FC001FFFFFFFFC01E3207FF800607F8000FF000FFFFFFFF803FC40FFFC00707FC0003FF007FFFFFFF003F0C0FFFE00303FE0001FFF03FFFFFFE0070180FFFF00183FF00007FFF1FFFFFFC00F0F00FFFB80183FF80003F3FFFFFFFF801E1000FFF9C0083FBC0001F83FFFFFFF00380001FFF8E00C3FBE0000FC01FFFFFC00700001FFF870041F9F00007C003FFFF800600001FFF838021F8F00003E001FFFF000C00003FFF81C021FC780001F001FFFE001800007FFF81E011FC3C0000F801FFFC00300000FFFF80F001FC3E00007C01FFF800200001FF3F807808FC1F00003C00FFF000000003FE7FC03C00FE0F80003E00FFE000000007FC7FC01E00FE07C0001F00FFC00000007FF07FE00F80FE03F0000F807FC0000001FFE07FE007C0FE03FC0007807F800100043F80FFF003E07E01FF0003C07F87C700060700FFB001F07F00FF8001E03FFFFE00060000FFB800F87F007FE000F03FFFFE000F0001FFB8007C7F003DF800783FFFFC000F0001FF1C003E7F003CFC00381FFFF8000F8013FF1C001F3F801E7F001C1FFFE007FF8063FF0C001FBF801F1FC00E1FFFC00003C1C7FF0E000FFF800F8FF00F1FE7800007C787FF060007FF800FC7FC0F0FF7800003FF0FFF070003FFC007E3FC0F8FF3000001FE0FFF030001FFC007F0FE0FCFF3001FFFFE1FFF038001DFC003F87E0FE7F100001FFE1FFF018001DFC003F83E0FE7F980000FFC3FF70180019FC001FC1F0FF7F9800007FC3FF701C0039FE001FE0F07FBF8800F80FC7FE601C0038FE000FF0F07FFF8E001FE787FEE01C0070FE000FF8F87FFFCF8007FF8FFCE01C0070FE0007FCF87FFFEFE007FF8FFCE01C0070FF0007FEF87FFFFEF807FF9FFCE01C00E0FF0007FE787FFFFC1F3FFF1FF8E01C00E07F0003FFFC7FFFF807FFFF3FF8E01C00E07F0003FFFC7FFFF801FFFC3FF0E01C01C07F8001FFFC7FFFF80003F0FFF0E01E01C07F8001FFFE7FFFF80001FFFFF0E01E01C07F9000FFBE3FFFF800007FFFE0E01E0380FF9000FF9E3FFFF800003FFFE0C01E0380FFD8007FDF3FFFF80001FFFFC0C01E0781FFD8007FDF3FFFFC0007FFFFC0C01E0701FFDC003FCF3FFFFCC00FFFFF81C01E0703FFCC003FCFBFFFFE410FFFFF83C01E0F03FFCC001FCFBFFFFF619FFFFF8FC01F0E07FFEE001FC7BFFFFFF19FFFFF3F007F0E07FFEE001FE7FFFFFFF9DFFFFF7C00F71E0FFFEF001FF3FFFFFFF9FFFFFFF801E71C0FFFEF003FF3FFFFFFFFFFFFFFE007C73C0FFFFF003FFBFFFFFFFFFFFFFF800F033C1FFFFF807FFDFFFFFFFFFFFFFE001E03381FFFFF807FFFFFFFFFFFFFFFFC003C03783FFFFFC07FFFFFFFFFFFFFFFF000F803F83FFFFF80FFFFFFFFFFFFFFFFC001E003F07FFFFF80FFFFFFFFFFFFFFFF8003C003F07FFFFF81FFFFFFFFFFFFFFFE00078007F0FFFFFF81FFFFFFFFFFFFFFFC001F000FE0FFFFFF83FFFFFFFFFFFFFFFC003C003FC0FFFFFF83FFFFFFFFFFFFFFDC0078007F81FFFFFF83FFFFFFFFFFFFFF9801F000FF01FFFFDF07FFFFFFFFFFFFFF3803E001FC03FFFFDF07FFFFFFFFFFFFFF38078007F803FFFFBF0FFFFFFFFFFFFFFE300F000FF007FFFFBF0FFFFFFFFFFFFFFC701E001FE007FFFFBF1FFFFFFFFFFFFFF8701C007F801FFFFF3F1FFFFFFFFFFFFFF0601C00FF007FFFFF3F1FFFFFFFFFFFFFF0E03801FE03FFFFFF3E3FFFFFFFFFFFFFF0E03803FC0FFFFFFF7E3FFFFFFFFFFFFFF0C0380FF03FFFFFFE7E7FFFFFFFFFFFFFF1C0381FE0FFFFFFFE7E7FFFFFFFFFFFFFF1C0781FC3FFFFFFFE7EFFFFFFFFFFFFFFF980783F0FFFFFFFFC7EFFFFFFFFFFFFFFFB80703E7FFFFFFFFCFCFFFFFFFFFFFFFFFB80707DFFFFFFFFFCFDFFFFFFFFFFFFFFFB80F07FFFFEFFFFF8FFFFFFFFFFFFFFFFFF80F0FFFFF1FFFFF8FFFFFFFFFFFFFFFFFFC0F0FFFF83FFFFF8FFFFFFFFFFFFFFFFFFC0F1FFFC07FFFFF0FFFFFFFFFFFFFFFFFFC1F1FFF00FFFFFF0FFFFFFFFFFFFFFFFFFC1E3FFE01FFFFFF1FFFFFFFFFFFFFFFFFFC1E3FFC03FFFFFE1FFFFFFFFFFFFFFFFFFC1E7FFC0FFFFFFE1FFFFFFFFFFFFFFFFFFE3E7FF81FFFFFFE1FFFFFFFFFFFFFFFFFFE3E7FF03FFFFFFC1FFFFFFFFFFFFFFFFFFE3EFFE07FFFFFFC3FFFFFFFFFFFFFFFFFFE3CFFC0FFFFFFFC7FFFFFFFFFFFFFFFFFFE7DFFC1FFFFFFF8FFFFFFFFFFFFFFFFFFFE7DFF83FFFFFFF9FFFFFFFFFFFFFFFFFFFF7FFF83FFFFFFF1FFFFFFFFFFFFFFFFFFFF7FFF87FFFFFFF3FFFFFFFFFFFFFFFFFFFF7FFF87FFFFFFE7FFFFFFFFFFFFFFFFFFFF7FFF8FFFFFFFEFFFFFFFFFFFFFFFFFFFFF3FFF8FFFFFFFDFFFFFFFFFFFFFFFFFFFFF3FFF8FFFFFFFFFFFFFFFFFFFFFFFFFFFFF9FFF9FFFFFFFFFFFFFFFFFFFFFFFFFFFFF9FFF9FFFFFFFFFFFFFFFFFFFFFFFFFFFFFCFFFBFFFFFFFFFFFFFFFFFFFFFFFFFFFFFCFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFE7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF3FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFBFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFDFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFDFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF' };
 
 function pdfCodifica(texto) {
   let s = '';
@@ -1021,11 +1023,11 @@ function pdfLineas(texto, negrita, tam, ancho) {
   return res;
 }
 
-// ---------- PDF del plan (v1.3.1) ----------
+// ---------- PDF del plan ----------
 function crearPdfPlan(plan) {
 
   const PW = 595.28, PH = 841.89, M = 36, CW = PW - 2 * M;
-  const COL = { fondo: '#0b0b0c', tarjeta: '#161618', borde: '#26262a', texto: '#f2f2f3', gris: '#9a9aa2', acento: '#4ade80', azul: '#60a5fa', interna: '#101012', etq: '#222226', nota: '#181a1c', rejilla: '#3a3a40', radar: '#285d3c' };
+  const COL = { fondo: '#0b0b0c', tarjeta: '#161618', borde: '#26262a', texto: '#f2f2f3', gris: '#9a9aa2', acento: '#ef4444', azul: '#f2f2f3', interna: '#101012', etq: '#222226', nota: '#181a1c', rejilla: '#3a3a40', radar: '#622727' };
   const f = n => (Math.round(n * 100) / 100).toString();
   const rgb = h => [1, 3, 5].map(i => f(parseInt(h.slice(i, i + 2), 16) / 255)).join(' ');
   const paginas = [];
@@ -1074,6 +1076,18 @@ function crearPdfPlan(plan) {
     if (borde) s += rgb(borde) + ' RG 1.4 w ';
     ops.push(s + trazoP + (relleno && borde ? ' B' : (relleno ? ' f' : ' S')));
   }
+  // Dibuja el león (imagen de 1 bit) en blanco, con la altura indicada
+  function leon(x, arriba, h) {
+    const w = h * PDF_LEON.w / PDF_LEON.h;
+    ops.push(rgb(COL.texto) + ' rg q ' + f(w) + ' 0 0 ' + f(h) + ' ' + f(x) + ' ' + f(PH - arriba - h) + ' cm /Leon Do Q');
+  }
+  // Cabecera de marca: NEMEA seguido del león
+  function marca() {
+    texto('NEMEA', M, y + 12, 13, true, COL.acento, 3);
+    const w = pdfAncho('NEMEA', true, 13) + 5 * 3;
+    leon(M + w + 6, y - 1, 18);
+    y += 24;
+  }
   function etiquetas(lista, x0, arriba, ancho, dibuja) {
     const tam = 8, alto = 15, hueco = 4;
     let cx = x0, fila = 0;
@@ -1099,23 +1113,24 @@ function crearPdfPlan(plan) {
     lineas.forEach((l, i) => texto(l, M + 12, y + 6 + 10 + i * 13, 10, false, COL.texto));
     y += h + 8;
   }
-  // Añade el pie de página y monta el archivo PDF completo
   function terminar(nombreCorto) {
     paginas.forEach((p, i) => {
       ops = p;
-      const t = 'APP GYM · ' + pdfCodifica(nombreCorto).slice(0, 40) + ' · Página ' + (i + 1) + ' de ' + paginas.length;
+      const t = 'NEMEA · ' + pdfCodifica(nombreCorto).slice(0, 40) + ' · Página ' + (i + 1) + ' de ' + paginas.length;
       texto(t, PW / 2 - pdfAncho(t, false, 8) / 2, PH - 18, 8, false, COL.gris);
     });
     const cuerpos = [];
     cuerpos[1] = '<< /Type /Catalog /Pages 2 0 R >>';
     cuerpos[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
     cuerpos[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+    const datosLeon = PDF_LEON.hex + '>';
+    cuerpos[5] = '<< /Type /XObject /Subtype /Image /Width ' + PDF_LEON.w + ' /Height ' + PDF_LEON.h + ' /ImageMask true /BitsPerComponent 1 /Filter /ASCIIHexDecode /Length ' + datosLeon.length + ' >>\nstream\n' + datosLeon + '\nendstream';
     const kids = [];
     paginas.forEach((p, i) => {
       const contenido = p.join('\n');
-      const nC = 5 + i * 2, nP = 6 + i * 2;
+      const nC = 6 + i * 2, nP = 7 + i * 2;
       cuerpos[nC] = '<< /Length ' + contenido.length + ' >>\nstream\n' + contenido + '\nendstream';
-      cuerpos[nP] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f(PW) + ' ' + f(PH) + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + nC + ' 0 R >>';
+      cuerpos[nP] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f(PW) + ' ' + f(PH) + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Leon 5 0 R >> >> /Contents ' + nC + ' 0 R >>';
       kids.push(nP + ' 0 R');
     });
     cuerpos[2] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + paginas.length + ' >>';
@@ -1157,8 +1172,7 @@ function crearPdfPlan(plan) {
   }
 
   nuevaPagina();
-  texto('APP GYM', M, y + 10, 10, true, COL.acento, 2.5);
-  y += 20;
+  marca();
   pdfLineas(plan.nombre, true, 24, CW).forEach(l => { texto(l, M, y + 22, 24, true, COL.texto); y += 29; });
   y += 4;
   const hoy = fechaBonita(new Date().toLocaleDateString('sv-SE'));
@@ -1242,7 +1256,7 @@ function exportarPdfPlan() {
   try {
     const pdf = crearPdfPlan(p);
     const slug = quitaTildes(p.nombre).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'plan';
-    const nombre = 'app-gym-plan-' + slug + '-' + new Date().toLocaleDateString('sv-SE') + '.pdf';
+    const nombre = 'nemea-plan-' + slug + '-' + new Date().toLocaleDateString('sv-SE') + '.pdf';
     descargar(nombre, pdf, 'application/pdf');
     msg.textContent = 'PDF creado: ' + nombre + '\nBúscalo en la carpeta Descargas de tu dispositivo.';
     msg.className = 'mensaje';
@@ -1253,12 +1267,12 @@ function exportarPdfPlan() {
 }
 $('btn-pdf-plan').onclick = exportarPdfPlan;
 
-// ---------- PDF del ejercicio (v1.4) ----------
+// ---------- PDF del ejercicio ----------
 // Cabecera, una gráfica por tipo de serie (sin calentamiento), mejores marcas e historial completo.
 function crearPdfEjercicio(ej) {
 
   const PW = 595.28, PH = 841.89, M = 36, CW = PW - 2 * M;
-  const COL = { fondo: '#0b0b0c', tarjeta: '#161618', borde: '#26262a', texto: '#f2f2f3', gris: '#9a9aa2', acento: '#4ade80', azul: '#60a5fa', interna: '#101012', etq: '#222226', nota: '#181a1c', rejilla: '#3a3a40', radar: '#285d3c' };
+  const COL = { fondo: '#0b0b0c', tarjeta: '#161618', borde: '#26262a', texto: '#f2f2f3', gris: '#9a9aa2', acento: '#ef4444', azul: '#f2f2f3', interna: '#101012', etq: '#222226', nota: '#181a1c', rejilla: '#3a3a40', radar: '#622727' };
   const f = n => (Math.round(n * 100) / 100).toString();
   const rgb = h => [1, 3, 5].map(i => f(parseInt(h.slice(i, i + 2), 16) / 255)).join(' ');
   const paginas = [];
@@ -1307,6 +1321,18 @@ function crearPdfEjercicio(ej) {
     if (borde) s += rgb(borde) + ' RG 1.4 w ';
     ops.push(s + trazoP + (relleno && borde ? ' B' : (relleno ? ' f' : ' S')));
   }
+  // Dibuja el león (imagen de 1 bit) en blanco, con la altura indicada
+  function leon(x, arriba, h) {
+    const w = h * PDF_LEON.w / PDF_LEON.h;
+    ops.push(rgb(COL.texto) + ' rg q ' + f(w) + ' 0 0 ' + f(h) + ' ' + f(x) + ' ' + f(PH - arriba - h) + ' cm /Leon Do Q');
+  }
+  // Cabecera de marca: NEMEA seguido del león
+  function marca() {
+    texto('NEMEA', M, y + 12, 13, true, COL.acento, 3);
+    const w = pdfAncho('NEMEA', true, 13) + 5 * 3;
+    leon(M + w + 6, y - 1, 18);
+    y += 24;
+  }
   function etiquetas(lista, x0, arriba, ancho, dibuja) {
     const tam = 8, alto = 15, hueco = 4;
     let cx = x0, fila = 0;
@@ -1332,23 +1358,24 @@ function crearPdfEjercicio(ej) {
     lineas.forEach((l, i) => texto(l, M + 12, y + 6 + 10 + i * 13, 10, false, COL.texto));
     y += h + 8;
   }
-  // Añade el pie de página y monta el archivo PDF completo
   function terminar(nombreCorto) {
     paginas.forEach((p, i) => {
       ops = p;
-      const t = 'APP GYM · ' + pdfCodifica(nombreCorto).slice(0, 40) + ' · Página ' + (i + 1) + ' de ' + paginas.length;
+      const t = 'NEMEA · ' + pdfCodifica(nombreCorto).slice(0, 40) + ' · Página ' + (i + 1) + ' de ' + paginas.length;
       texto(t, PW / 2 - pdfAncho(t, false, 8) / 2, PH - 18, 8, false, COL.gris);
     });
     const cuerpos = [];
     cuerpos[1] = '<< /Type /Catalog /Pages 2 0 R >>';
     cuerpos[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
     cuerpos[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+    const datosLeon = PDF_LEON.hex + '>';
+    cuerpos[5] = '<< /Type /XObject /Subtype /Image /Width ' + PDF_LEON.w + ' /Height ' + PDF_LEON.h + ' /ImageMask true /BitsPerComponent 1 /Filter /ASCIIHexDecode /Length ' + datosLeon.length + ' >>\nstream\n' + datosLeon + '\nendstream';
     const kids = [];
     paginas.forEach((p, i) => {
       const contenido = p.join('\n');
-      const nC = 5 + i * 2, nP = 6 + i * 2;
+      const nC = 6 + i * 2, nP = 7 + i * 2;
       cuerpos[nC] = '<< /Length ' + contenido.length + ' >>\nstream\n' + contenido + '\nendstream';
-      cuerpos[nP] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f(PW) + ' ' + f(PH) + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + nC + ' 0 R >>';
+      cuerpos[nP] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f(PW) + ' ' + f(PH) + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Leon 5 0 R >> >> /Contents ' + nC + ' 0 R >>';
       kids.push(nP + ' 0 R');
     });
     cuerpos[2] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + paginas.length + ' >>';
@@ -1367,7 +1394,6 @@ function crearPdfEjercicio(ej) {
 
   const todos = registrosDeEjercicio(ej.id);
 
-  // Gráfica de dos líneas dibujada a mano: peso (verde, eje izquierdo) y repeticiones o segundos (azul, eje derecho)
   function graficaPdf(x, top, w, h, puntos, unidad) {
     const ml = 36, mr = 36, mt = 20, mb = 22;
     const px = x + ml, pw = w - ml - mr, py = top + mt, ph = h - mt - mb;
@@ -1413,8 +1439,7 @@ function crearPdfEjercicio(ej) {
   }
 
   nuevaPagina();
-  texto('APP GYM', M, y + 10, 10, true, COL.acento, 2.5);
-  y += 20;
+  marca();
   pdfLineas(ej.nombre, true, 24, CW).forEach(l => { texto(l, M, y + 22, 24, true, COL.texto); y += 29; });
   y += 4;
   const hoy = fechaBonita(new Date().toLocaleDateString('sv-SE'));
@@ -1430,7 +1455,6 @@ function crearPdfEjercicio(ej) {
     return terminar(ej.nombre);
   }
 
-  // ----- Una sección por tipo de serie (el calentamiento no lleva gráfica) -----
   const grupos = ORDEN_GRUPOS_SERIE.filter(g => g !== 'Calentamiento' && todos.some(r => grupoSerie(r.tipo) === g));
   if (grupos.length) {
     asegura(40);
@@ -1458,7 +1482,6 @@ function crearPdfEjercicio(ej) {
     y += H + 10;
   });
 
-  // ----- Historial completo, de la fecha más reciente a la más antigua -----
   const fechas = [...new Set(todos.map(r => r.fecha))].sort().reverse();
   asegura(60);
   y += 4;
@@ -1493,7 +1516,7 @@ function exportarPdfEjercicio() {
   try {
     const pdf = crearPdfEjercicio(ej);
     const slug = quitaTildes(ej.nombre).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'ejercicio';
-    const nombre = 'app-gym-ejercicio-' + slug + '-' + new Date().toLocaleDateString('sv-SE') + '.pdf';
+    const nombre = 'nemea-ejercicio-' + slug + '-' + new Date().toLocaleDateString('sv-SE') + '.pdf';
     descargar(nombre, pdf, 'application/pdf');
     msg.textContent = 'PDF creado: ' + nombre + '\nBúscalo en la carpeta Descargas de tu dispositivo.';
     msg.className = 'mensaje';
