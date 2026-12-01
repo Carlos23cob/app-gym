@@ -1,4 +1,4 @@
-// APP GYM v1.2.1 - Estadísticas por ejercicio (en la ficha y dentro de los días del plan)
+// APP GYM v1.3 - PDF del plan con el estilo de la app (sobre v1.2.1: estadísticas por ejercicio)
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
@@ -953,6 +953,89 @@ async function borrarRegistro(r) {
   pintarUltimoRegistro();
   pintarHistorial();
 }
+
+// ---------- PDF del plan (v1.3) ----------
+// Documento con el mismo estilo oscuro de la app: cabecera, semanas, días con sus ejercicios y radar final.
+function exportarPdfPlan() {
+  const p = planAbierto;
+  if (!p) return;
+  const zona = $('zona-impresion');
+  zona.textContent = '';
+  zona.className = 'pdf-plan';
+  const fechaHoyTxt = fechaBonita(new Date().toLocaleDateString('sv-SE'));
+
+  zona.appendChild(crear('p', 'pdf-marca', 'APP GYM'));
+  zona.appendChild(crear('div', 'pdf-titulo', p.nombre));
+  zona.appendChild(etiquetas([
+    [tipoPlanDe(p), true],
+    [p.semanas.length + (p.semanas.length === 1 ? ' semana' : ' semanas'), false],
+    [totalDias(p) + (totalDias(p) === 1 ? ' día' : ' días'), false],
+    ['Exportado el ' + fechaHoyTxt, false]
+  ]));
+  if (p.notas) zona.appendChild(crear('p', 'pdf-nota', p.notas));
+
+  p.semanas.forEach((sem, s) => {
+    const bloque = crear('section', 'pdf-semana');
+    bloque.appendChild(crear('div', 'pdf-semana-titulo', 'Semana ' + (s + 1)));
+    if (sem.notas) bloque.appendChild(crear('p', 'pdf-nota', 'Notas de la semana: ' + sem.notas));
+    sem.dias.forEach((dia, d) => {
+      const tarjeta = crear('div', 'pdf-dia');
+      tarjeta.appendChild(crear('div', 'pdf-dia-titulo', 'Día ' + (d + 1) + ' · ' + dia.tipo));
+      if (dia.notas) tarjeta.appendChild(crear('p', 'pdf-nota', 'Nota: ' + dia.notas));
+      if (!dia.ejercicios.length) {
+        tarjeta.appendChild(crear('p', 'pdf-vacio', 'Sin ejercicios.'));
+      } else {
+        dia.ejercicios.forEach((id, pos) => {
+          const ej = ejercicioPorId(id);
+          const fila = crear('div', 'pdf-ejercicio');
+          fila.appendChild(crear('span', 'pdf-num', String(pos + 1)));
+          const texto = crear('div', 'pdf-ej-texto');
+          texto.appendChild(crear('p', 'pdf-ej-nombre', ej ? ej.nombre : 'Ejercicio borrado'));
+          if (ej) {
+            const et = [[ej.grupo, false]];
+            if (familiaDe(ej) !== 'Muscular') et.unshift([familiaDe(ej), false]);
+            if (ej.carga) et.push([ej.carga, false]);
+            const cat = familiaDe(ej) === 'Muscular' ? categoriaDe(dia, id) : '';
+            if (cat) et.push([cat, true]);
+            texto.appendChild(etiquetas(et));
+          }
+          fila.appendChild(texto);
+          tarjeta.appendChild(fila);
+        });
+      }
+      bloque.appendChild(tarjeta);
+    });
+    zona.appendChild(bloque);
+  });
+
+  // Radar final con el resumen por categorías
+  const est = calcularEstadisticasPlan(p);
+  const resumen = crear('section', 'pdf-resumen');
+  resumen.appendChild(crear('div', 'pdf-semana-titulo', 'Resumen del plan'));
+  resumen.appendChild(crear('p', 'pdf-nota', 'Ejercicios musculares por categoría, sumando todos los días del plan.'));
+  resumen.appendChild(dibujarRadar(est));
+  CATEGORIAS.forEach(c => {
+    const pct = est.total ? Math.round(est.conteo[c] * 100 / est.total) : 0;
+    resumen.appendChild(crear('p', 'pdf-linea', c + ': ' + est.conteo[c] + ' ejercicio(s) · ' + pct + ' %'));
+  });
+  if (est.sinCategoria > 0) resumen.appendChild(crear('p', 'pdf-vacio', 'Sin categoría (no cuentan en el radar): ' + est.sinCategoria));
+  resumen.appendChild(crear('p', 'pdf-linea', 'Movilidad: ' + est.movilidad + ' ejercicio(s) · Flexibilidad: ' + est.flexibilidad + ' ejercicio(s)'));
+  zona.appendChild(resumen);
+
+  const titulo = document.title;
+  document.title = 'APP GYM - ' + p.nombre;
+  document.body.classList.add('imprimiendo-plan');
+  const limpiar = () => {
+    document.body.classList.remove('imprimiendo-plan');
+    zona.className = '';
+    zona.textContent = '';
+    document.title = titulo;
+    window.removeEventListener('afterprint', limpiar);
+  };
+  window.addEventListener('afterprint', limpiar);
+  setTimeout(() => window.print(), 300);
+}
+$('btn-pdf-plan').onclick = exportarPdfPlan;
 
 cargar();
 
