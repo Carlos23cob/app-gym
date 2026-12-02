@@ -33,13 +33,29 @@
     <div id="lista-ejercicios"></div>
   </section>
 
+  <section id="vista-temporizador" class="vista">
+    <h2>Temporizador</h2>
+    <div class="tarjeta temporizador">
+      <p id="t-titulo" class="t-titulo">Descanso general</p>
+      <p id="t-reloj" class="t-reloj" aria-live="off">2:00</p>
+      <p id="t-aviso" class="mensaje t-aviso"></p>
+      <div id="t-opciones" class="t-opciones"></div>
+      <div class="fila-botones">
+        <button id="t-iniciar" class="boton principal" type="button">Iniciar</button>
+        <button id="t-pausar" class="boton" type="button" disabled>Pausar</button>
+        <button id="t-reiniciar" class="boton" type="button">Reiniciar</button>
+      </div>
+    </div>
+  </section>
+
   <p class="version" id="estado-red"></p>
-  <p class="version">NEMEA v1.5.1 · Tema rojo y león</p>
+  <p class="version">NEMEA v1.6 · Temporizador de descanso</p>
 </main>
 
 <nav class="navegacion">
   <button class="pestana activa" data-vista="vista-entrenamientos">Entrenamientos</button>
   <button class="pestana" data-vista="vista-ejercicios">Ejercicios</button>
+  <button class="pestana" data-vista="vista-temporizador">Temporizador</button>
 </nav>
 
 <!-- Formulario de ejercicio -->
@@ -204,5 +220,6 @@
 <script src="db.js"></script>
 <script src="app.js"></script>
 <script src="datos.js"></script>
+<script src="temporizador.js"></script>
 </body>
 </html>
