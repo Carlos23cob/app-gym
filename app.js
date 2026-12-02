@@ -1,4 +1,4 @@
-// NEMEA v1.5 - Tema rojo y blanco, nombre NEMEA con el león (incluye estadísticas y PDF del plan y del ejercicio)
+// NEMEA v1.7 - Tema rojo y blanco, nombre NEMEA con el león (incluye estadísticas y PDF del plan y del ejercicio)
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
@@ -909,6 +909,9 @@ $('formulario-registro').addEventListener('submit', async ev => {
     tipo: $('r-tipo').value, notas: $('r-notas').value.trim()
   };
   if (editandoRegistroId !== null) registro.id = editandoRegistroId;
+  // Récords: se guardan los de antes para comparar (solo al añadir una serie nueva)
+  const recordsAntes = (editandoRegistroId === null && typeof calcularRecordsEjercicio === 'function')
+    ? calcularRecordsEjercicio(registrosDeEjercicio(ejercicioAbierto.id)) : null;
   try { await BD.guardarRegistro(registro); } catch (err) {
     $('mensaje-registro').textContent = 'No se pudo guardar la serie.';
     $('mensaje-registro').className = 'mensaje error';
@@ -919,6 +922,14 @@ $('formulario-registro').addEventListener('submit', async ev => {
   $('mensaje-registro').textContent = 'Serie guardada.';
   $('mensaje-registro').className = 'mensaje';
   registros = await BD.todosRegistros();
+  // Aviso si esta serie supera un récord anterior
+  if (recordsAntes) {
+    const aviso = textoRecordSuperado(recordsAntes, calcularRecordsEjercicio(registrosDeEjercicio(ejercicioAbierto.id)), grupoSerie(registro.tipo));
+    if (aviso) {
+      $('mensaje-registro').textContent = 'Serie guardada.\n' + aviso;
+      $('mensaje-registro').className = 'mensaje record';
+    }
+  }
   pintarUltimoRegistro();
   pintarHistorial();
   $('r-peso').value = '';

@@ -17,7 +17,7 @@ h4{margin:18px 0 10px}
 .suave,.version{color:var(--gris);font-size:.9rem}
 .version{text-align:center;margin-top:24px}
 .navegacion{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--tarjeta);border-top:1px solid var(--borde);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-.pestana{flex:1;min-height:60px;padding:0 4px;background:none;border:0;color:var(--gris);font-size:.9rem;font-weight:600;cursor:pointer;border-top:3px solid transparent}
+.pestana{flex:1;min-width:0;overflow:hidden;min-height:60px;padding:0 2px;background:none;border:0;color:var(--gris);font-size:.78rem;font-weight:600;cursor:pointer;border-top:3px solid transparent}
 .pestana.activa{color:var(--acento);border-top-color:var(--acento)}
 .boton{min-height:50px;padding:0 20px;border-radius:12px;border:1px solid var(--borde);background:var(--tarjeta);color:var(--texto);font-size:1rem;font-weight:600;cursor:pointer}
 .boton.principal{background:#dc2626;color:#fff;border-color:#dc2626}
@@ -77,6 +77,9 @@ textarea.nota-plan{min-height:60px;margin-bottom:10px;font-size:.95rem}
 #estadisticas-ejercicio select,.grafica-dia select{width:100%}
 .grafica-dia{margin-top:10px}
 
+@media (max-width:399px){.pestana{font-size:.68rem}}
+@media (min-width:600px){.pestana{font-size:1rem}}
+
 /* Temporizador de descanso (v1.6) */
 .temporizador{text-align:center}
 .t-titulo{font-size:1.15rem;font-weight:700;color:var(--acento);margin:0 0 6px}
@@ -87,3 +90,7 @@ textarea.nota-plan{min-height:60px;margin-bottom:10px;font-size:.95rem}
 .t-opciones .boton{padding:0;min-height:56px;font-size:1.1rem}
 .t-opciones .boton.elegido{background:#dc2626;color:#fff;border-color:#dc2626}
 .temporizador .fila-botones .boton{padding:0 8px}
+
+/* Récords (v1.7) */
+.mensaje.record{font-weight:700;background:#181a1c;border-left:3px solid var(--acento);padding:8px 10px;border-radius:6px}
+#vista-records .filtros select{flex:1 1 150px}

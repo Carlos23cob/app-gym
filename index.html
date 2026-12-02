@@ -48,14 +48,25 @@
     </div>
   </section>
 
+  <section id="vista-records" class="vista">
+    <h2>Récords</h2>
+    <p class="suave">Peso máximo y mejor serie (peso × repeticiones) de cada ejercicio, separados por tipo de serie. Calentamiento y aproximación no cuentan.</p>
+    <div class="filtros">
+      <select id="rec-tipo"></select>
+      <select id="rec-grupo"></select>
+    </div>
+    <div id="lista-records"></div>
+  </section>
+
   <p class="version" id="estado-red"></p>
-  <p class="version">NEMEA v1.6 · Temporizador de descanso</p>
+  <p class="version">NEMEA v1.7 · Récords y temporizador</p>
 </main>
 
 <nav class="navegacion">
   <button class="pestana activa" data-vista="vista-entrenamientos">Entrenamientos</button>
   <button class="pestana" data-vista="vista-ejercicios">Ejercicios</button>
   <button class="pestana" data-vista="vista-temporizador">Temporizador</button>
+  <button class="pestana" data-vista="vista-records">Récords</button>
 </nav>
 
 <!-- Formulario de ejercicio -->
@@ -221,5 +232,6 @@
 <script src="app.js"></script>
 <script src="datos.js"></script>
 <script src="temporizador.js"></script>
+<script src="records.js"></script>
 </body>
 </html>
