@@ -1,6 +1,8 @@
-// NEMEA v1.7 - Récords
+// NEMEA v1.8 - Récords
 // Calcula los récords con las series ya guardadas. No guarda nada nuevo en la base de datos.
 // Usa funciones de app.js: tipoActual, grupoSerie, hayValor, numBonito, fechaBonita, etc.
+// IMPORTANTE: la pestaña Récords, "Mejores marcas - RECORDS" de cada ejercicio y el PDF usan estas mismas funciones,
+// así que siempre dan el mismo resultado.
 
 // Grupos de series que cuentan para récords (calentamiento, aproximación, movilidad y flexibilidad no cuentan)
 const GRUPOS_RECORD = ['Hipertrofia', 'Resistencia', 'Fuerza máxima', 'Isométrico', 'Potencia y pliométrica'];
@@ -35,6 +37,22 @@ function calcularRecordsEjercicio(regs) {
 
 function textoMejorSerie(s) {
   return numBonito(s.peso) + ' kg × ' + s.reps + ' = ' + numBonito(s.valor) + ' kg';
+}
+
+// Las dos líneas de texto de un récord (se usan en la pestaña Récords, en las estadísticas del ejercicio y en el PDF)
+function lineasRecord(rec) {
+  if (!rec || !rec.peso) return [];
+  const p = rec.peso;
+  return [
+    'Peso máximo: ' + numBonito(p.valor) + ' kg' + (p.reps ? ' × ' + p.reps + ' rep.' : '') + ' · ' + fechaBonita(p.fecha),
+    rec.serie
+      ? 'Mejor serie (peso × repeticiones): ' + textoMejorSerie(rec.serie) + ' · ' + fechaBonita(rec.serie.fecha)
+      : 'Mejor serie: sin repeticiones registradas con peso.'
+  ];
+}
+// Líneas de récord de un grupo de series para todos los registros de un ejercicio
+function lineasRecordsGrupo(regsEjercicio, grupo) {
+  return lineasRecord(calcularRecordsEjercicio(regsEjercicio)[grupo]);
 }
 
 // Compara los récords de antes y de después de guardar una serie.
@@ -90,23 +108,12 @@ function textoRecordSuperado(antes, despues, grupo) {
       }
       const t = crear('div', 'tarjeta');
       t.appendChild(crear('p', 'ej-nombre', ej.nombre));
-      const p = rec.peso;
-      t.appendChild(crear('p', 'serie-linea',
-        'Peso máximo: ' + numBonito(p.valor) + ' kg' + (p.reps ? ' × ' + p.reps + ' rep.' : '') + ' · ' + fechaBonita(p.fecha)));
-      if (rec.serie) {
-        t.appendChild(crear('p', 'serie-linea',
-          'Mejor serie (peso × repeticiones): ' + textoMejorSerie(rec.serie) + ' · ' + fechaBonita(rec.serie.fecha)));
-      } else {
-        t.appendChild(crear('p', 'suave', 'Mejor serie: sin repeticiones registradas con peso.'));
-      }
-      t.appendChild(botonAbrirRecords(ej));
+      lineasRecord(rec).forEach(l => t.appendChild(crear('p', 'serie-linea', l)));
+      const ac = crear('div', 'acciones');
+      ac.appendChild(boton('Abrir ejercicio', '', () => abrirEjercicio(ej, false)));
+      t.appendChild(ac);
       zona.appendChild(t);
     });
-  }
-  function botonAbrirRecords(ej) {
-    const ac = crear('div', 'acciones');
-    ac.appendChild(boton('Abrir ejercicio', '', () => abrirEjercicio(ej, false)));
-    return ac;
   }
 
   selTipo.addEventListener('change', pintarRecords);

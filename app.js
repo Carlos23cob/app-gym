@@ -1,4 +1,4 @@
-// NEMEA v1.7 - Tema rojo y blanco, nombre NEMEA con el león (incluye estadísticas y PDF del plan y del ejercicio)
+// NEMEA v1.5 - Tema rojo y blanco, nombre NEMEA con el león (incluye estadísticas y PDF del plan y del ejercicio)
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
@@ -826,18 +826,12 @@ function pintarEstadisticasEn(zona, ej, est) {
   zona.appendChild(crear('p', 'ej-notas', 'Un punto por día: peso más alto y ' + (unidad === 's' ? 'segundos' : 'repeticiones') + ' más altas de ese día (solo series de ' + est.grupo + ').'));
   zona.appendChild(dibujarGraficaEjercicio(puntos, unidad));
 
-  const pesos = puntos.filter(p => p.peso !== null).map(p => p.peso);
-  const vals = puntos.filter(p => p.valor !== null).map(p => p.valor);
+  // Mejores marcas = RÉCORDS (mismo cálculo que la pestaña Récords; usa todo el historial del ejercicio)
   const marcas = crear('div', 'tarjeta-interna');
-  marcas.appendChild(crear('p', 'ultimo-titulo', 'Mejores marcas (' + est.grupo + ')'));
-  if (pesos.length) {
-    const mp = Math.max(...pesos);
-    marcas.appendChild(crear('p', 'serie-linea', 'Peso máximo: ' + numBonito(mp) + ' kg (' + fechaBonita(puntos.find(p => p.peso === mp).fecha) + ')'));
-  }
-  if (vals.length) {
-    const mv = Math.max(...vals);
-    marcas.appendChild(crear('p', 'serie-linea', (unidad === 's' ? 'Máximo de segundos: ' : 'Máximo de repeticiones: ') + mv + ' (' + fechaBonita(puntos.find(p => p.valor === mv).fecha) + ')'));
-  }
+  marcas.appendChild(crear('p', 'ultimo-titulo', 'Mejores marcas - RECORDS (' + est.grupo + ')'));
+  const lineasRec = (typeof lineasRecordsGrupo === 'function') ? lineasRecordsGrupo(todos, est.grupo) : [];
+  if (lineasRec.length) lineasRec.forEach(l => marcas.appendChild(crear('p', 'serie-linea', l)));
+  else marcas.appendChild(crear('p', 'suave', 'Este tipo de serie no cuenta para récords, o todavía no tiene series con peso.'));
   zona.appendChild(marcas);
 
   const tabla = crear('div', 'tarjeta-interna');
@@ -1477,11 +1471,9 @@ function crearPdfEjercicio(ej) {
     const puntos = puntosStats(regs);
     if (!puntos.length) return;
     const unidad = regs.some(r => hayValor(r.segundos)) ? 's' : 'reps';
-    const pesos = puntos.filter(p => p.peso !== null).map(p => p.peso);
-    const vals = puntos.filter(p => p.valor !== null).map(p => p.valor);
-    const marcas = [];
-    if (pesos.length) { const mp = Math.max(...pesos); marcas.push('Peso máximo: ' + numBonito(mp) + ' kg (' + fechaBonita(puntos.find(p => p.peso === mp).fecha) + ')'); }
-    if (vals.length) { const mv = Math.max(...vals); marcas.push((unidad === 's' ? 'Máximo de segundos: ' : 'Máximo de repeticiones: ') + mv + ' (' + fechaBonita(puntos.find(p => p.valor === mv).fecha) + ')'); }
+    // Mejores marcas = RÉCORDS (mismo cálculo que la pestaña Récords)
+    const lineasRec = lineasRecordsGrupo(todos, g);
+    const marcas = lineasRec.length ? ['Mejores marcas - RECORDS'].concat(lineasRec) : [];
     const hGraf = 190;
     const H = 12 + 16 + 12 + hGraf + 6 + marcas.length * 14 + 10;
     asegura(H + 10);
