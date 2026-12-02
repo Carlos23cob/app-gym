@@ -1,8 +1,8 @@
 # ESTADO de NEMEA (antes APP GYM)
 
-- Versión: v1.10 (caché app-gym-v25). PROYECTO DADO POR FINALIZADO por el usuario (queda lista para meter los ejercicios reales).
+- Versión: v1.11 (caché app-gym-v26). Proyecto dado por finalizado por el usuario (listo para meter los ejercicios reales).
 - Hecho: base visual y PWA, ejercicios con familias, registros de series (repeticiones o segundos), planes con tipo, semanas, días y notas, categoría de cada ejercicio por día, radar pentagonal del plan, copias de datos.
-- Familias de ejercicio: Muscular (14 grupos + tipo de carga), Movilidad (8 zonas), Flexibilidad (11 zonas).
+- Familias de ejercicio: Muscular (16 grupos, v1.11 añade Aductores y Abductores, + tipo de carga), Movilidad (8 zonas), Flexibilidad (11 zonas).
 - Tipos de serie Muscular (14): Calent. (8-12), Aprox. (3-5), Hpf.RIR.3/2/1/0 (8-12), Fuerza Max. (3-5), Prueb.F.Max. (1), Resist. (15-20), Isométrico, Potencia, Pliométrica, Fallo (8-15), Drop-set. Movilidad: Calentamiento, Descarga. Flexibilidad: Flexibilidad.
 - Tiempo: Flexibilidad y series Isométrico se registran en segundos. El resto, en repeticiones.
 - Tipo de plan: Muscular, Movilidad o Flexibilidad (etiqueta). Notas por semana (vista del plan) y por día (dentro del día).
@@ -21,6 +21,7 @@
 - v1.8: "Mejores marcas - RECORDS" de cada ejercicio y el PDF del ejercicio usan el mismo cálculo que la pestaña Récords (funciones de records.js). Si se cambia la regla, hacerlo solo ahí.
 - RECORDATORIO DE COPIA (v1.9): botón "🔔 Copia" en la cabecera (izquierda; "Datos" a la derecha). recordatorio.js. Configuración en localStorage (no entra en la copia JSON). Encender/apagar; semanal (día de la semana) o mensual (día del mes, si no existe usa el último); hora. Si vence y no se ha exportado la copia JSON, aparece una tarjeta arriba (y una notificación del sistema una vez) al abrir la app o con la app abierta (revisa cada 30 s); se mantiene hasta exportar; "Ahora no" la oculta hasta cerrar la app. Exportar la copia JSON apunta la fecha (datos.js llama a window.copiaExportada). Botón "Probar aviso ahora".
 - RELLENAR CON LA ÚLTIMA SERIE (v1.10): al abrir un ejercicio y después de guardar una serie, el formulario se rellena con tipo, peso y repeticiones (o segundos) de la última serie: la última de la fecha del formulario (hoy) si ya hay series ese día, y si no, la última serie guardada de cualquier fecha. Las notas no se copian. No se aplica al editar ni al cambiar la fecha a mano. Funciones ultimaSerieDe y precargarUltima en app.js.
+- GRUPOS MUSCULARES (v1.11): añadidos "Aductores" y "Abductores" a la lista GRUPOS de app.js (van entre Glúteo y Grupo mixto pierna). Sirve para formulario de ejercicio, filtros, Récords e importación CSV. Los ejercicios y copias antiguos no se ven afectados. Para añadir más grupos: editar solo la lista GRUPOS de app.js. (Flexibilidad tiene sus propias zonas "Abductor" y "Aductor" en singular, aparte.)
 - Pestañas inferiores: Entrenamientos, Ejercicios, Temporizador, Récords.
 - Descartado: volumen semanal, recordatorios con fecha concreta y mensaje propio, entrenador con IA. Ideas sin hacer: modo "Entrenar hoy", tendencia de RIR/e1RM (Epley), progresión sugerida, copia/sincronización en la nube (solo con confirmación del usuario).
 - Plan de versiones pendientes: ninguno. Proyecto finalizado.
