@@ -94,3 +94,12 @@ textarea.nota-plan{min-height:60px;margin-bottom:10px;font-size:.95rem}
 /* Récords (v1.7) */
 .mensaje.record{font-weight:700;background:#181a1c;border-left:3px solid var(--acento);padding:8px 10px;border-radius:6px}
 #vista-records .filtros select{flex:1 1 150px}
+
+/* Recordatorio de copia (v1.9) */
+.boton-cabecera.izq{right:auto;left:12px}
+.aviso-copia{max-width:720px;margin:10px 16px 0;background:#181a1c;border:1px solid var(--borde);border-left:4px solid var(--acento);border-radius:12px;padding:12px 14px}
+@media (min-width:752px){.aviso-copia{margin:10px auto 0}}
+.aviso-copia.oculto{display:none}
+.aviso-copia p{margin:0 0 10px;font-size:.95rem}
+.aviso-copia .fila-botones{margin-top:0}
+.aviso-copia .boton{min-height:44px}

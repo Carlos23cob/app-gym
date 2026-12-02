@@ -13,8 +13,16 @@
 <body>
 <header class="cabecera">
   <h1>NEMEA<img src="leon.png" alt="" class="logo-leon"></h1>
+  <button id="btn-recordatorio" class="boton-cabecera izq" type="button">🔔 Copia</button>
   <button id="btn-datos" class="boton-cabecera">Datos</button>
 </header>
+<div id="aviso-copia" class="aviso-copia oculto">
+  <p id="aviso-copia-texto"></p>
+  <div class="fila-botones">
+    <button id="aviso-copia-exportar" class="boton principal" type="button">Exportar ahora</button>
+    <button id="aviso-copia-cerrar" class="boton" type="button">Ahora no</button>
+  </div>
+</div>
 <main class="contenido">
   <section id="vista-entrenamientos" class="vista activa">
     <h2>Entrenamientos</h2>
@@ -59,7 +67,7 @@
   </section>
 
   <p class="version" id="estado-red"></p>
-  <p class="version">NEMEA v1.8 · Récords unificados</p>
+  <p class="version">NEMEA v1.9 · Recordatorio de copia</p>
 </main>
 
 <nav class="navegacion">
@@ -205,6 +213,35 @@
   </div>
 </div>
 
+<!-- Recordatorio de copia de seguridad -->
+<div id="modal-recordatorio" class="modal oculto">
+  <div class="formulario">
+    <h3>Recordatorio de copia</h3>
+    <p class="suave">Te recuerda exportar la copia JSON. Si la app está cerrada a la hora elegida, el aviso aparece la próxima vez que la abras y se queda hasta que exportes.</p>
+    <button id="rc-activar" class="boton ancho" type="button">Recordatorio APAGADO (pulsa para encender)</button>
+    <label>Frecuencia
+      <select id="rc-modo">
+        <option value="semanal">Cada semana</option>
+        <option value="mensual">Cada mes</option>
+      </select>
+    </label>
+    <label id="rc-fila-semana">Día de la semana
+      <select id="rc-dia-semana"></select>
+    </label>
+    <label id="rc-fila-mes">Día del mes (si el mes no llega, se usa el último día)
+      <select id="rc-dia-mes"></select>
+    </label>
+    <label>Hora
+      <input id="rc-hora" type="time" value="10:00">
+    </label>
+    <p id="rc-info" class="suave" style="white-space:pre-wrap"></p>
+    <p id="rc-mensaje" class="mensaje"></p>
+    <button id="rc-guardar" class="boton principal ancho" type="button">Guardar configuración</button>
+    <button id="rc-probar" class="boton ancho" type="button">Probar aviso ahora</button>
+    <button id="rc-cerrar" class="boton ancho" type="button">Cerrar</button>
+  </div>
+</div>
+
 <!-- Ventana de datos -->
 <div id="modal-datos" class="modal oculto">
   <div class="formulario">
@@ -233,5 +270,6 @@
 <script src="datos.js"></script>
 <script src="temporizador.js"></script>
 <script src="records.js"></script>
+<script src="recordatorio.js"></script>
 </body>
 </html>

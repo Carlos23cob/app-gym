@@ -1,6 +1,6 @@
 # ESTADO de NEMEA (antes APP GYM)
 
-- Versión: v1.8 (caché app-gym-v23)
+- Versión: v1.9 (caché app-gym-v24)
 - Hecho: base visual y PWA, ejercicios con familias, registros de series (repeticiones o segundos), planes con tipo, semanas, días y notas, categoría de cada ejercicio por día, radar pentagonal del plan, copias de datos.
 - Familias de ejercicio: Muscular (14 grupos + tipo de carga), Movilidad (8 zonas), Flexibilidad (11 zonas).
 - Tipos de serie Muscular (14): Calent. (8-12), Aprox. (3-5), Hpf.RIR.3/2/1/0 (8-12), Fuerza Max. (3-5), Prueb.F.Max. (1), Resist. (15-20), Isométrico, Potencia, Pliométrica, Fallo (8-15), Drop-set. Movilidad: Calentamiento, Descarga. Flexibilidad: Flexibilidad.
@@ -16,13 +16,12 @@
 - Nombres internos que NO se cambian (para no perder datos ni romper copias): base de datos IndexedDB "app-gym", identificador "APP GYM" dentro de las copias JSON, y la carpeta/URL de GitHub app-gym. Archivos descargados: nemea-*.
 - Nota: el color de "Borrar" (#f87171) es rojo claro y se parece al acento.
 - IMÁGENES EN LA CARPETA PRINCIPAL (v1.5.1): leon.png, icon-192.png, icon-512.png e icon-maskable-512.png están en la raíz del repositorio (no en /icons). index.html, manifest.webmanifest y sw.js las leen de ahí.
-- TEMPORIZADOR (v1.6, confirmado OK): pestaña "Temporizador" (temporizador.js, sin base de datos). Tiempos 1:00 a 5:00 de 30 en 30 s. Títulos: 1:00-1:30 "Descanso Superserie"; 2:00-3:00 "Descanso general"; 3:30-5:00 "Descanso fuerza máxima". Iniciar/Pausar-Reanudar/Reiniciar. Al acabar: sonido, vibración y notificación. Por defecto 2:00.
-- RÉCORDS (v1.7, confirmado OK): pestaña "Récords" (records.js, sin base de datos nueva; se calcula con las series guardadas). Dos récords por ejercicio y por grupo de series (Hipertrofia, Resistencia, Fuerza máxima, Isométrico, Potencia y pliométrica): peso máximo y mejor serie (peso x repeticiones de UNA sola serie). NO hay récord de repeticiones. No cuentan Calent., Aprox., Movilidad ni Flexibilidad, ni series sin peso. Solo cuenta superar (igualar no cambia el récord). Filtros por tipo de serie y grupo muscular.
-- Aviso de récord (v1.7): al guardar una serie NUEVA (no al editar) que supera un récord anterior, mensaje en pantalla en la ficha del ejercicio (sin sonido ni vibración). La primera serie de un tipo no avisa.
-- v1.8: "Mejores marcas" de cada ejercicio pasa a llamarse "Mejores marcas - RECORDS" y usa EXACTAMENTE el mismo cálculo que la pestaña Récords (funciones de records.js: calcularRecordsEjercicio / lineasRecordsGrupo), también en el PDF del ejercicio. Antes mostraba peso máximo y máximo de repeticiones por día. Usa todo el historial del ejercicio (el filtro de fechas solo afecta a la gráfica). Los tipos que no cuentan para récords (Calentamiento, Movilidad, Flexibilidad) muestran un aviso en vez de marcas. Si se cambia la regla de récords, hay que cambiarla solo en records.js.
+- TEMPORIZADOR (v1.6, confirmado OK): pestaña "Temporizador" (temporizador.js). Tiempos 1:00 a 5:00 de 30 en 30 s. Títulos: 1:00-1:30 "Descanso Superserie"; 2:00-3:00 "Descanso general"; 3:30-5:00 "Descanso fuerza máxima". Al acabar: sonido, vibración y notificación.
+- RÉCORDS (v1.7, v1.8 confirmadas OK): pestaña "Récords" (records.js). Dos récords por ejercicio y tipo de serie (Hipertrofia, Resistencia, Fuerza máxima, Isométrico, Potencia y pliométrica): peso máximo y mejor serie (peso x repeticiones de UNA serie). Sin récord de repeticiones. No cuentan Calent., Aprox., Movilidad, Flexibilidad ni series sin peso. Solo cuenta superar. Aviso en pantalla al superar un récord (solo series nuevas; la primera de un tipo no avisa).
+- v1.8: "Mejores marcas - RECORDS" de cada ejercicio y el PDF del ejercicio usan el mismo cálculo que la pestaña Récords (funciones de records.js). Si se cambia la regla, hacerlo solo ahí.
+- RECORDATORIO DE COPIA (v1.9): botón "🔔 Copia" en la cabecera (izquierda; "Datos" sigue a la derecha). recordatorio.js. Configuración en localStorage (no entra en la copia JSON ni en la base de datos). Se puede encender/apagar; frecuencia semanal (día de la semana) o mensual (día del mes, si no existe usa el último día); hora. Una web no puede avisar con la app cerrada: si el recordatorio vence y no se ha exportado la copia JSON, el aviso (tarjeta arriba + notificación del sistema una vez, si hay permiso) sale al abrir la app o con la app abierta (revisa cada 30 s) y se mantiene hasta exportar; "Ahora no" lo oculta solo hasta cerrar la app. Exportar la copia JSON (datos.js llama a window.copiaExportada) apunta la fecha. Botón "Probar aviso ahora" para comprobar. No hay recordatorios de fecha concreta ni mensajes propios (descartado por ahora). Volumen semanal: descartado por el usuario.
 - Pestañas inferiores: Entrenamientos, Ejercicios, Temporizador, Récords.
 - Plan de versiones pendientes:
-  - Volumen semanal por grupo muscular.
-  - Recordatorio de copia JSON o copia en la nube (pedir confirmación antes).
+  - Copia automática en la nube: solo si el usuario lo confirma.
 - Notas anteriores (v1.5):
   - Sin más versiones planificadas. Ideas: modo "Entrenar hoy", rellenar con la serie anterior, recordatorio de copia JSON, récords/1RM. Sincronización móvil-PC: se hace a mano con JSON.

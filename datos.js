@@ -53,6 +53,7 @@ $('btn-exp-json').onclick = async () => {
   const pl = await BD.todosPlanes();
   const copia = { app: 'APP GYM', formato: 7, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl };
   descargar('nemea-copia-' + fechaHoy() + '.json', JSON.stringify(copia, null, 2), 'application/json');
+  if (typeof window.copiaExportada === 'function') window.copiaExportada();   // apunta la fecha para el recordatorio
   mensaje('Copia exportada: ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + pl.length + ' entrenamientos.\nBusca el archivo en Descargas.');
 };
 
