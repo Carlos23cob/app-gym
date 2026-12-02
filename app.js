@@ -3,7 +3,7 @@ const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
 const CATEGORIAS = ['Pot.-Plio', 'Isométrico', 'Resistencia', 'Hipertrófica', 'Fuerza Máxima'];
-const GRUPOS = ['Bíceps','Espalda alta','Espalda dorsal','Pecho','Hombro','Hombro posterior','Trapecios','Tríceps','Gemelo','Sóleo','Cuádriceps','Isquiotibial','Glúteo','Aductores','Abductores','Grupo mixto pierna'];
+const GRUPOS = ['Bíceps','Espalda alta','Espalda dorsal','Pecho','Hombro','Hombro posterior','Trapecios','Tríceps','Gemelo','Sóleo','Cuádriceps','Isquiotibial','Glúteo','Aductores','Abductores','Grupo mixto pierna','Abdominales'];
 const ZONAS_MOVILIDAD = ['Tobillo','Rodilla','Cadera','Espalda','Hombro','Codo','Cuello','Grupo mixto'];
 const ZONAS_FLEXIBILIDAD = ['Gemelos','Cuádriceps','Abductor','Aductor','Glúteo','Espalda','Bíceps','Tríceps','Hombro','Pecho','Cuello'];
 const ZONAS = { 'Muscular': GRUPOS, 'Movilidad': ZONAS_MOVILIDAD, 'Flexibilidad': ZONAS_FLEXIBILIDAD };
