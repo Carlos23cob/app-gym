@@ -849,6 +849,34 @@ function siguienteSerie() {
   return registrosDeEjercicio(ejercicioAbierto.id).filter(r => r.fecha === $('r-fecha').value).length + 1;
 }
 
+// Última serie guardada de un ejercicio. Si ya hay series en la fecha del formulario (hoy), se usa la última de ese día;
+// si no, la última serie guardada de cualquier fecha.
+function ultimaSerieDe(ejercicioId, fechaForm) {
+  const todas = registrosDeEjercicio(ejercicioId);
+  if (!todas.length) return null;
+  const delDia = todas.filter(r => r.fecha === fechaForm);
+  let lista = delDia;
+  if (!lista.length) {
+    const ultimaFecha = todas.map(r => r.fecha).sort().reverse()[0];
+    lista = todas.filter(r => r.fecha === ultimaFecha);
+  }
+  return lista.slice().sort((a, b) => (a.serie - b.serie) || ((a.id || 0) - (b.id || 0))).pop();
+}
+// Rellena el formulario con los datos de la última serie (tipo, peso y repeticiones o segundos). Las notas no se copian.
+function precargarUltima() {
+  if (!ejercicioAbierto || editandoRegistroId !== null) return null;
+  const r = ultimaSerieDe(ejercicioAbierto.id, $('r-fecha').value);
+  if (!r) return null;
+  const tipo = tipoActual(r.tipo);
+  if ([...$('r-tipo').options].some(o => o.value === tipo)) $('r-tipo').value = tipo;
+  $('r-peso').value = hayValor(r.peso) ? r.peso : '';
+  $('r-reps').value = hayValor(r.reps) ? r.reps : '';
+  $('r-seg').value = hayValor(r.segundos) ? r.segundos : '';
+  $('r-notas').value = '';
+  ajustarCamposRegistro();
+  return r;
+}
+
 function abrirEjercicio(ej, desdeDia) {
   ejercicioAbierto = ej;
   ejercicioDesdeDia = !!(desdeDia && diaAbierto);
@@ -870,6 +898,7 @@ function abrirEjercicio(ej, desdeDia) {
   $('btn-cerrar-ejercicio').textContent = ejercicioDesdeDia ? 'Volver al día' : 'Cerrar';
   $('r-serie').value = siguienteSerie();
   ajustarCamposRegistro();
+  if (precargarUltima()) $('mensaje-registro').textContent = 'Campos rellenados con tu última serie. Cambia lo que haga falta y guarda.';
   pintarUltimoRegistro();
   pintarHistorial();
   $('modal-ejercicio').classList.remove('oculto');
@@ -931,6 +960,7 @@ $('formulario-registro').addEventListener('submit', async ev => {
   $('r-seg').value = '';
   $('r-notas').value = '';
   $('r-serie').value = siguienteSerie();
+  precargarUltima();   // la siguiente serie sale ya rellenada con la que acabas de guardar
 });
 
 function editarRegistro(r) {
