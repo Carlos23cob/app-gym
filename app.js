@@ -535,7 +535,7 @@ function esfuerzoTexto(r) {
   if (r.segundos !== null && r.segundos !== undefined && r.segundos !== '') {
     return (peso ? peso + ' · ' : '') + r.segundos + ' s';
   }
-  return (peso || 'Sin peso') + ' × ' + r.reps + ' reps';
+  return (peso || 'Sin peso') + ' × ' + (r.repsTexto || r.reps) + ' reps';
 }
 
 function resumenUltimo(id) {
@@ -870,7 +870,7 @@ function precargarUltima() {
   const tipo = tipoActual(r.tipo);
   if ([...$('r-tipo').options].some(o => o.value === tipo)) $('r-tipo').value = tipo;
   $('r-peso').value = hayValor(r.peso) ? r.peso : '';
-  $('r-reps').value = hayValor(r.reps) ? r.reps : '';
+  $('r-reps').value = r.repsTexto ? r.repsTexto : (hayValor(r.reps) ? r.reps : '');
   $('r-seg').value = hayValor(r.segundos) ? r.segundos : '';
   $('r-notas').value = '';
   ajustarCamposRegistro();
@@ -923,14 +923,23 @@ $('formulario-registro').addEventListener('submit', async ev => {
   const tiempo = modoTiempo();
   const pesoTexto = $('r-peso').value.trim();
   const flexibilidad = familiaDe(ejercicioAbierto) === 'Flexibilidad';
+  // v1.15: las repeticiones admiten texto (12-16, 10/8/6, 12+3...). Se guarda el texto y un número para gráficas y récords.
+  const repsTexto = tiempo ? '' : $('r-reps').value.trim();
+  const numerosReps = (repsTexto.match(/\d+(?:[.,]\d+)?/g) || []).map(n => Number(n.replace(',', '.')));
+  if (!tiempo && !numerosReps.length) {
+    $('mensaje-registro').textContent = 'Escribe al menos un número en repeticiones (por ejemplo 12 o 12-16).';
+    $('mensaje-registro').className = 'mensaje error';
+    return;
+  }
   const registro = {
     ejercicioId: ejercicioAbierto.id, fecha: $('r-fecha').value,
     serie: Number($('r-serie').value),
     peso: (flexibilidad || pesoTexto === '') ? null : Number(pesoTexto),
-    reps: tiempo ? null : Number($('r-reps').value),
+    reps: tiempo ? null : Math.min(...numerosReps),
     segundos: tiempo ? Number($('r-seg').value) : null,
     tipo: $('r-tipo').value, notas: $('r-notas').value.trim()
   };
+  if (!tiempo && !/^\d+$/.test(repsTexto)) registro.repsTexto = repsTexto; // solo si no es un número simple
   if (editandoRegistroId !== null) registro.id = editandoRegistroId;
   // Récords: se guardan los de antes para comparar (solo al añadir una serie nueva)
   const recordsAntes = (editandoRegistroId === null && typeof calcularRecordsEjercicio === 'function')
@@ -971,7 +980,7 @@ function editarRegistro(r) {
   $('r-serie').value = r.serie;
   $('r-tipo').value = tipo;
   $('r-peso').value = r.peso === null || r.peso === undefined ? '' : r.peso;
-  $('r-reps').value = r.reps === null || r.reps === undefined ? '' : r.reps;
+  $('r-reps').value = r.repsTexto ? r.repsTexto : (r.reps === null || r.reps === undefined ? '' : r.reps);
   $('r-seg').value = r.segundos === null || r.segundos === undefined ? '' : r.segundos;
   $('r-notas').value = r.notas || '';
   ajustarCamposRegistro();

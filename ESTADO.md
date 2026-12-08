@@ -1,6 +1,6 @@
 # ESTADO de NEMEA (antes APP GYM)
 
-- Versión: v1.14 (caché app-gym-v30). Proyecto dado por finalizado por el usuario (listo para meter los ejercicios reales).
+- Versión: v1.15 (caché app-gym-v31). Proyecto dado por finalizado por el usuario (listo para meter los ejercicios reales).
 - Hecho: base visual y PWA, ejercicios con familias, registros de series (repeticiones o segundos), planes con tipo, semanas, días y notas, categoría de cada ejercicio por día, radar pentagonal del plan, copias de datos.
 - Familias de ejercicio: Muscular (17 grupos, v1.11 añade Aductores y Abductores, v1.12 añade Abdominales, + tipo de carga), Movilidad (11 zonas; v1.13 añade Pie, Cuádriceps e Isquios), Flexibilidad (14 zonas; v1.14 añade Tobillo, Pie y Piramidal).
 - Tipos de serie Muscular (14): Calent. (8-12), Aprox. (3-5), Hpf.RIR.3/2/1/0 (8-12), Fuerza Max. (3-5), Prueb.F.Max. (1), Resist. (15-20), Isométrico, Potencia, Pliométrica, Fallo (8-15), Drop-set. Movilidad: Calentamiento, Descarga. Flexibilidad: Flexibilidad.
@@ -28,3 +28,5 @@
 - Plan de versiones pendientes: ninguno. Proyecto finalizado.
 - Notas anteriores (v1.5):
   - Sin más versiones planificadas. Ideas: modo "Entrenar hoy", rellenar con la serie anterior, recordatorio de copia JSON, récords/1RM. Sincronización móvil-PC: se hace a mano con JSON.
+
+- REPETICIONES CON RANGOS (v1.15): el campo Repeticiones es de texto (12-16, 10/8/6, 12+3). Se guarda el texto en registro.repsTexto (solo si no es un entero simple) y registro.reps = el número MENOR del texto (para gráficas, récords y volumen). Se muestra repsTexto en historial/último registro. Se rellena al precargar y editar. CSV de registros añade la columna repeticiones_texto al final. Tiempo (segundos) no cambia. Copias JSON antiguas siguen valiendo.

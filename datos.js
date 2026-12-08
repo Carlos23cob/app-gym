@@ -109,8 +109,8 @@ $('btn-exp-csv-registros').onclick = async () => {
   if (!reg.length) { mensaje('Todavía no hay registros para exportar.', true); return; }
   const nombres = new Map(ej.map(e => [e.id, e.nombre]));
   const vacio = v => (v === null || v === undefined ? '' : v);
-  const filas = [['fecha', 'ejercicio', 'serie', 'peso_kg', 'repeticiones', 'segundos', 'tipo_serie', 'notas']];
-  reg.forEach(r => filas.push([r.fecha, nombres.get(r.ejercicioId) || 'Ejercicio borrado', r.serie, vacio(r.peso), vacio(r.reps), vacio(r.segundos), r.tipo, r.notas || '']));
+  const filas = [['fecha', 'ejercicio', 'serie', 'peso_kg', 'repeticiones', 'segundos', 'tipo_serie', 'notas', 'repeticiones_texto']];
+  reg.forEach(r => filas.push([r.fecha, nombres.get(r.ejercicioId) || 'Ejercicio borrado', r.serie, vacio(r.peso), vacio(r.reps), vacio(r.segundos), r.tipo, r.notas || '', r.repsTexto || '']));
   descargar('nemea-registros-' + fechaHoy() + '.csv', '\ufeff' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
   mensaje('CSV de registros exportado: ' + reg.length + ' series.');
 };
