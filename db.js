@@ -51,6 +51,48 @@ const BD = {
     });
   },
 
+  // Una copia consistente de los tres almacenes, tomada en la misma lectura.
+  async leerCopia() {
+    const bd = await this.abrir();
+    return new Promise((ok, fallo) => {
+      let t;
+      try {
+        t = bd.transaction(['ejercicios', 'registros', 'planes'], 'readonly');
+        t.onabort = () => { bd.close(); fallo(t.error || new Error('Lectura cancelada')); };
+        const peticiones = ['ejercicios', 'registros', 'planes'].map(n => t.objectStore(n).getAll());
+        t.oncomplete = () => {
+          bd.close();
+          ok({ ejercicios: peticiones[0].result, registros: peticiones[1].result, planes: peticiones[2].result });
+        };
+      } catch (e) { if (t) try { t.abort(); } catch (_) {} bd.close(); fallo(e); }
+    });
+  },
+
+  // Restauración atómica: todos los borrados y escrituras pertenecen a UNA transacción.
+  // Una petición fallida provoca su aborto automático; no se cancela el evento error.
+  async restaurarCopia(copia) {
+    const bd = await this.abrir();
+    return new Promise((ok, fallo) => {
+      let t, error;
+      try {
+        t = bd.transaction(['ejercicios', 'registros', 'planes'], 'readwrite');
+        t.oncomplete = () => { bd.close(); ok(); };
+        t.onabort = () => { bd.close(); fallo(error || t.error || new Error('Restauración cancelada')); };
+        for (const nombre of ['ejercicios', 'registros', 'planes']) {
+          const almacen = t.objectStore(nombre);
+          almacen.clear();
+          // add, no put: un ID duplicado no debe sobrescribir silenciosamente otro.
+          for (const elemento of copia[nombre]) almacen.add(elemento);
+        }
+      } catch (e) {
+        error = e;
+        if (t) {
+          try { t.abort(); } catch (_) { bd.close(); fallo(e); }
+        } else { bd.close(); fallo(e); }
+      }
+    });
+  },
+
   // Ejercicios
   todos() { return this._op('ejercicios', 'readonly', s => s.getAll()); },
   guardar(ej) { return this._op('ejercicios', 'readwrite', s => s.put(ej)); },

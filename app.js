@@ -115,7 +115,7 @@ function nombresDia(dia) {
 }
 function totalDias(plan) { return plan.semanas.reduce((t, s) => t + s.dias.length, 0); }
 
-async function cargar() {
+async function cargar(propagarError = false) {
   try {
     ejercicios = await BD.todos();
     registros = await BD.todosRegistros();
@@ -136,6 +136,7 @@ async function cargar() {
       await BD.reemplazarTodosPlanes(planes);
     }
   } catch (err) {
+    if (propagarError) throw err;
     alert('No se pudo abrir la base de datos de este navegador.');
     ejercicios = []; registros = []; planes = [];
   }

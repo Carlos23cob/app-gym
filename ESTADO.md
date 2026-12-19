@@ -1,6 +1,6 @@
 # ESTADO de NEMEA (antes APP GYM)
 
-- Versión: v1.15 (caché app-gym-v31). Proyecto dado por finalizado por el usuario (listo para meter los ejercicios reales).
+- Versión de entrega: v1.16 (caché app-gym-v32). Programada y probada localmente; pendiente de publicación y validación del propietario en Android y PC. Base anterior v1.15.
 - Hecho: base visual y PWA, ejercicios con familias, registros de series (repeticiones o segundos), planes con tipo, semanas, días y notas, categoría de cada ejercicio por día, radar pentagonal del plan, copias de datos.
 - Familias de ejercicio: Muscular (17 grupos, v1.11 añade Aductores y Abductores, v1.12 añade Abdominales, + tipo de carga), Movilidad (11 zonas; v1.13 añade Pie, Cuádriceps e Isquios), Flexibilidad (14 zonas; v1.14 añade Tobillo, Pie y Piramidal).
 - Tipos de serie Muscular (14): Calent. (8-12), Aprox. (3-5), Hpf.RIR.3/2/1/0 (8-12), Fuerza Max. (3-5), Prueb.F.Max. (1), Resist. (15-20), Isométrico, Potencia, Pliométrica, Fallo (8-15), Drop-set. Movilidad: Calentamiento, Descarga. Flexibilidad: Flexibilidad.
@@ -15,7 +15,7 @@
 - Tema (v1.5): fondos negros y grises iguales; acento ROJO (#ef4444 texto/líneas, #dc2626 botones principales con texto blanco); texto blanco. Gráficas: peso en rojo y repeticiones/segundos en blanco. Radar y PDF con la misma paleta.
 - Nombres internos que NO se cambian (para no perder datos ni romper copias): base de datos IndexedDB "app-gym", identificador "APP GYM" dentro de las copias JSON, y la carpeta/URL de GitHub app-gym. Archivos descargados: nemea-*.
 - Nota: el color de "Borrar" (#f87171) es rojo claro y se parece al acento.
-- IMÁGENES EN LA CARPETA PRINCIPAL (v1.5.1): leon.png, icon-192.png, icon-512.png e icon-maskable-512.png están en la raíz del repositorio (no en /icons). index.html, manifest.webmanifest y sw.js las leen de ahí.
+- IMÁGENES EN LA CARPETA PRINCIPAL (histórico v1.5.1): leon.png, icon-192.png, icon-512.png e icon-maskable-512.png están en la raíz del repositorio (no en /icons). index.html, manifest.webmanifest y sw.js las leen de ahí.
 - TEMPORIZADOR (v1.6, confirmado OK): pestaña "Temporizador" (temporizador.js). Tiempos 1:00 a 5:00 de 30 en 30 s. Títulos: 1:00-1:30 "Descanso Superserie"; 2:00-3:00 "Descanso general"; 3:30-5:00 "Descanso fuerza máxima". Al acabar: sonido, vibración y notificación.
 - RÉCORDS (v1.7, v1.8 confirmadas OK): pestaña "Récords" (records.js). Dos récords por ejercicio y tipo de serie (Hipertrofia, Resistencia, Fuerza máxima, Isométrico, Potencia y pliométrica): peso máximo y mejor serie (peso x repeticiones de UNA serie). Sin récord de repeticiones. No cuentan Calent., Aprox., Movilidad, Flexibilidad ni series sin peso. Solo cuenta superar. Aviso en pantalla al superar un récord (solo series nuevas; la primera de un tipo no avisa).
 - v1.8: "Mejores marcas - RECORDS" de cada ejercicio y el PDF del ejercicio usan el mismo cálculo que la pestaña Récords (funciones de records.js). Si se cambia la regla, hacerlo solo ahí.
@@ -25,8 +25,20 @@
 - ZONAS (v1.13 y v1.14): listas ZONAS_MOVILIDAD y ZONAS_FLEXIBILIDAD de app.js ampliadas. El texto de versión visible está en index.html (pie); cambiarlo en cada versión. Subir siempre index.html, app.js, sw.js y ESTADO.md.
 - Pestañas inferiores: Entrenamientos, Ejercicios, Temporizador, Récords.
 - Descartado: volumen semanal, recordatorios con fecha concreta y mensaje propio, entrenador con IA. Ideas sin hacer: modo "Entrenar hoy", tendencia de RIR/e1RM (Epley), progresión sugerida, copia/sincronización en la nube (solo con confirmación del usuario).
-- Plan de versiones pendientes: ninguno. Proyecto finalizado.
+- Plan de versiones pendientes: hoja de ruta del Documento Maestro NEMEA 2.0 rev1.4. No avanzar a v1.17 hasta validar v1.16.
 - Notas anteriores (v1.5):
   - Sin más versiones planificadas. Ideas: modo "Entrenar hoy", rellenar con la serie anterior, recordatorio de copia JSON, récords/1RM. Sincronización móvil-PC: se hace a mano con JSON.
 
 - REPETICIONES CON RANGOS (v1.15): el campo Repeticiones es de texto (12-16, 10/8/6, 12+3). Se guarda el texto en registro.repsTexto (solo si no es un entero simple) y registro.reps = el número MENOR del texto (para gráficas, récords y volumen). Se muestra repsTexto en historial/último registro. Se rellena al precargar y editar. CSV de registros añade la columna repeticiones_texto al final. Tiempo (segundos) no cambia. Copias JSON antiguas siguen valiendo.
+
+## v1.16 — Seguridad de copias JSON (19/12/2026)
+
+- No se cambia IndexedDB app-gym (esquema 4), identificador APP GYM, formato JSON 7, ni origen/URL. No hay migración de estructura.
+- datos.js: valida formato, listas, IDs únicos, campos y relaciones antes de confirmar. Muestra recuento actual y de la copia. No filtra filas ni elimina campos adicionales de ejercicios, registros, planes, semanas y días. Formatos 1–6: admite campos antiguos ausentes compatibles y alias reconocidos; si falta la lista de planes se avisa expresamente, sin descartar estructuras de entrenamientos incompatibles. Copias sin formato reconocido, sin listas esenciales, corruptas o con referencias huérfanas se rechazan. Conservar archivo original y solicitar revisión si se rechaza una copia histórica. Solo se dispone de una copia real de formato 7; la compatibilidad anterior se ha ensayado con variantes sintéticas.
+- db.js: restaurarCopia usa una única transacción de escritura sobre los tres almacenes; se resuelve solo al completarse; aborta ante errores. leerCopia usa una lectura conjunta para la exportación y resumen. No altera el recordatorio local.
+- app.js: cargar puede comunicar un error de recarga durante la importación. Tras restaurar, se cierran las fichas antiguas para evitar editar datos ya reemplazados.
+- index.html: versión visible v1.16. Imágenes WebP originales aportadas (sin modificaciones visuales): icon-192.webp, icon-512.webp, icon-maskable-512.webp y leon.webp. Rutas comprobadas en HTML, manifiesto y SW; no se ha consultado ni modificado el repositorio real.
+- sw.js: caché app-gym-v32, precarga completa, espera al cierre de ventanas existentes para activar; uso offline de recursos de la misma versión. Solo elimina antiguas cachés app-gym-vN. No borra IndexedDB.
+- Pruebas automatizadas en Chromium local aislado: copia real del 15/12 (108 ejercicios, 87 series, 3 planes) restaurada y comparada íntegramente; cancelación; JSON dañado, formato futuro, app distinta, lista ausente, IDs duplicados, relaciones huérfanas, fecha inválida; abortos reales por ID repetido y excepción síncrona tras programar escrituras; formatos antiguos simulados, campos extra y repsTexto, JSON y CSV, 14 recursos en caché, arranque offline, recarga escritorio, sin errores JS durante estas pruebas. Actualización simulada v1.15→v1.16 en el mismo origen, con rutas de imágenes de la base de prueba alineadas, conserva datos y preferencia local.
+- Pendiente: uso de la PWA instalada y comprobación manual de todas las funciones antiguas en Android/PC reales, así como publicación autorizada. Exportar una copia reciente por dispositivo y conservar ZIP/repositorio anterior. No subir JSON personales a GitHub.
+- Para actualizar: subir los archivos de la entrega a la carpeta actual en un único commit; conservar las imágenes PNG existentes si las hubiera (no son requeridas por v1.16); cerrar todas las ventanas de NEMEA, reabrir con Internet, recargar y verificar versión. No borrar datos del sitio.

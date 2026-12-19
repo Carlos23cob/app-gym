@@ -1,4 +1,4 @@
-// NEMEA v1.5 - Exportar e importar datos
+// NEMEA v1.16 - Exportar e importar datos
 const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 function fechaHoy() { return new Date().toLocaleDateString('sv-SE'); }
 function mensaje(texto, error) {
@@ -17,78 +17,145 @@ function descargar(nombre, contenido, tipo) {
 $('btn-datos').onclick = () => { mensaje(''); $('modal-datos').classList.remove('oculto'); };
 $('btn-cerrar-datos').onclick = () => $('modal-datos').classList.add('oculto');
 
-// Deja un plan importado con la estructura correcta (tipo de plan, notas y categorías incluidos)
-function limpiarPlan(p) {
-  if (!p || typeof p.nombre !== 'string' || !Array.isArray(p.semanas)) return null;
-  const semanas = p.semanas.map(s => ({
-    notas: String((s && s.notas) || ''),
-    dias: (s && Array.isArray(s.dias) ? s.dias : []).map(d => {
-      const ids = Array.isArray(d && d.ejercicios) ? d.ejercicios.filter(Number.isInteger) : [];
-      const categorias = {};
-      if (d && d.categorias && typeof d.categorias === 'object') {
-        Object.keys(d.categorias).forEach(k => {
-          if (ids.includes(Number(k)) && CATEGORIAS.includes(d.categorias[k])) categorias[k] = d.categorias[k];
-        });
-      }
-      return {
-        tipo: TIPOS_DIA.includes(d && d.tipo) ? d.tipo : TIPOS_DIA[0],
-        notas: String((d && d.notas) || ''),
-        ejercicios: ids, categorias
-      };
-    })
-  }));
-  const o = {
-    nombre: p.nombre.trim() || 'Entrenamiento',
-    tipo: TIPOS_PLAN.includes(p.tipo) ? p.tipo : 'Muscular',
-    notas: String(p.notas || ''), semanas
+// ---------- JSON ----------
+const objetoCopia = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const idCopia = v => Number.isSafeInteger(v) && v > 0;
+const textoCopia = v => typeof v === 'string';
+
+// Validar sin descartar filas ni reconstruir objetos: conservar campos adicionales.
+// Solo completar campos ausentes de formatos antiguos y traducir alias reconocidos.
+function validarCopia(datos) {
+  function exigir(condicion, detalle) { if (!condicion) throw new Error(detalle); }
+  exigir(objetoCopia(datos) && datos.app === 'APP GYM', 'El archivo no pertenece a NEMEA / APP GYM.');
+  exigir(Number.isInteger(datos.formato) && datos.formato >= 1 && datos.formato <= 7,
+    'Formato de copia desconocido o no compatible con esta versión.');
+  const antiguo = datos.formato < 7;
+  const avisos = [];
+  for (const n of ['ejercicios', 'registros', 'planes']) {
+    // Las copias anteriores a los planes pueden no incluirlos. Nunca ignorar datos alternativos.
+    if (n === 'planes' && antiguo && !Object.hasOwn(datos, n) && !Object.hasOwn(datos, 'entrenamientos')) {
+      datos[n] = []; avisos.push('La copia antigua no contiene planes; se restaurará sin planes.');
+    }
+    exigir(Array.isArray(datos[n]), 'Falta la lista válida de ' + n + '.');
+    const ids = new Set();
+    datos[n].forEach((v, i) => {
+      exigir(objetoCopia(v) && idCopia(v.id), n + ': ID no válido en posición ' + (i + 1) + '.');
+      exigir(!ids.has(v.id), n + ': ID duplicado ' + v.id + '.');
+      ids.add(v.id);
+    });
+  }
+  exigir(!Object.hasOwn(datos, 'entrenamientos'), 'La copia contiene una estructura antigua de entrenamientos no compatible. Conserva el archivo original.');
+  const idsEj = new Set(datos.ejercicios.map(e => e.id));
+  const opcionalTexto = (v, k, lugar) => {
+    if (antiguo && (v[k] === undefined || v[k] === null)) v[k] = '';
+    exigir(textoCopia(v[k]), lugar + ': campo ' + k + ' no válido.');
   };
-  if (Number.isInteger(p.id)) o.id = p.id;
-  return o;
+  datos.ejercicios.forEach(e => {
+    const lugar = 'Ejercicio ' + e.id;
+    exigir(textoCopia(e.nombre) && e.nombre.trim(), lugar + ': nombre vacío o no válido.');
+    if (antiguo && !e.familia) e.familia = 'Muscular';
+    exigir(FAMILIAS.includes(e.familia), lugar + ': familia no compatible.');
+    ['grupo', 'carga', 'notas'].forEach(k => opcionalTexto(e, k, lugar));
+  });
+  datos.registros.forEach(r => {
+    const lugar = 'Serie ' + r.id;
+    exigir(idsEj.has(r.ejercicioId), lugar + ': referencia a un ejercicio inexistente.');
+    exigir(textoCopia(r.fecha) && /^\d{4}-\d{2}-\d{2}$/.test(r.fecha) &&
+      !Number.isNaN(Date.parse(r.fecha)) && new Date(r.fecha).toISOString().slice(0, 10) === r.fecha, lugar + ': fecha no válida.');
+    exigir(idCopia(r.serie), lugar + ': número de serie no válido.');
+    ['peso', 'reps', 'segundos'].forEach(k => {
+      if (antiguo && r[k] === undefined) r[k] = null;
+      exigir(r[k] === null || (typeof r[k] === 'number' && Number.isFinite(r[k]) && r[k] >= 0),
+        lugar + ': ' + k + ' no válido.');
+    });
+    exigir(r.reps !== null || r.segundos !== null, lugar + ': faltan repeticiones y tiempo.');
+    exigir(textoCopia(r.tipo) && r.tipo.trim(), lugar + ': tipo de serie no válido.');
+    if (Object.hasOwn(TIPOS_ANTIGUOS, r.tipo)) r.tipo = TIPOS_ANTIGUOS[r.tipo];
+    // Los tipos históricos no reconocidos se conservan; evitar claves reservadas del objeto de alias.
+    exigir(!Object.hasOwn(Object.prototype, r.tipo), lugar + ': tipo de serie no válido.');
+    opcionalTexto(r, 'notas', lugar);
+    exigir(r.repsTexto === undefined || textoCopia(r.repsTexto), lugar + ': texto de repeticiones no válido.');
+  });
+  datos.planes.forEach(p => {
+    const lugar = 'Plan ' + p.id;
+    exigir(textoCopia(p.nombre) && p.nombre.trim(), lugar + ': nombre no válido.');
+    if (antiguo && !p.tipo) p.tipo = 'Muscular';
+    exigir(TIPOS_PLAN.includes(p.tipo), lugar + ': tipo de plan no compatible.');
+    opcionalTexto(p, 'notas', lugar);
+    exigir(Array.isArray(p.semanas), lugar + ': semanas no válidas.');
+    p.semanas.forEach((s, i) => {
+      const sem = lugar + ', semana ' + (i + 1);
+      exigir(objetoCopia(s) && Array.isArray(s.dias), sem + ': días no válidos.');
+      opcionalTexto(s, 'notas', sem);
+      s.dias.forEach((d, j) => {
+        const dia = sem + ', día ' + (j + 1);
+        exigir(objetoCopia(d) && Array.isArray(d.ejercicios), dia + ': ejercicios no válidos.');
+        if (antiguo && !d.tipo) d.tipo = TIPOS_DIA[0];
+        exigir(TIPOS_DIA.includes(d.tipo), dia + ': tipo de día no válido.');
+        opcionalTexto(d, 'notas', dia);
+        exigir(d.ejercicios.every(id => idsEj.has(id)), dia + ': referencia a un ejercicio inexistente.');
+        if (antiguo && d.categorias === undefined) d.categorias = {};
+        exigir(objetoCopia(d.categorias), dia + ': categorías no válidas.');
+        Object.entries(d.categorias).forEach(([id, categoria]) => {
+          exigir(d.ejercicios.some(v => String(v) === id) && textoCopia(categoria),
+            dia + ': categoría sin ejercicio asociado o no válida.');
+        });
+      });
+    });
+  });
+  if (antiguo) avisos.push('Copia de formato anterior: se completarán los campos antiguos ausentes compatibles.');
+  return { copia: { ejercicios: datos.ejercicios, registros: datos.registros, planes: datos.planes }, avisos };
 }
 
-// ---------- JSON ----------
 $('btn-exp-json').onclick = async () => {
-  const ej = await BD.todos();
-  const reg = await BD.todosRegistros();
-  const pl = await BD.todosPlanes();
-  const copia = { app: 'APP GYM', formato: 7, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl };
-  descargar('nemea-copia-' + fechaHoy() + '.json', JSON.stringify(copia, null, 2), 'application/json');
-  if (typeof window.copiaExportada === 'function') window.copiaExportada();   // apunta la fecha para el recordatorio
-  mensaje('Copia exportada: ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + pl.length + ' entrenamientos.\nBusca el archivo en Descargas.');
+  try {
+    const { ejercicios: ej, registros: reg, planes: pl } = await BD.leerCopia();
+    const copia = { app: 'APP GYM', formato: 7, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl };
+    descargar('nemea-copia-' + fechaHoy() + '.json', JSON.stringify(copia, null, 2), 'application/json');
+    if (typeof window.copiaExportada === 'function') window.copiaExportada();
+    mensaje('Copia exportada: ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + pl.length + ' entrenamientos.\nBusca el archivo en Descargas.');
+  } catch (e) { mensaje('No se pudo exportar la copia. Comprueba el almacenamiento y vuelve a intentarlo.', true); }
 };
 
-$('btn-imp-json').onclick = () => $('archivo-json').click();
+let importandoJSON = false;
+$('btn-imp-json').onclick = () => { if (!importandoJSON) $('archivo-json').click(); };
 $('archivo-json').onchange = async ev => {
   const archivo = ev.target.files[0];
   ev.target.value = '';
-  if (!archivo) return;
+  if (!archivo || importandoJSON) return;
+  importandoJSON = true;
+  const botones = ['btn-imp-json', 'btn-exp-json', 'btn-imp-csv', 'btn-exp-csv', 'btn-exp-csv-registros', 'btn-exp-pdf', 'btn-cerrar-datos'].map($);
+  botones.forEach(b => b.disabled = true);
+  let restaurada = false;
   try {
-    const datos = JSON.parse(await archivo.text());
-    if (datos.app !== 'APP GYM' || !Array.isArray(datos.ejercicios)) throw new Error('formato');
-    const ej = datos.ejercicios
-      .filter(e => e && typeof e.nombre === 'string' && e.nombre.trim())
-      .map(e => {
-        const o = {
-          nombre: e.nombre.trim(),
-          familia: FAMILIAS.includes(e.familia) ? e.familia : 'Muscular',
-          grupo: String(e.grupo || ''), carga: String(e.carga || ''), notas: String(e.notas || '')
-        };
-        if (Number.isInteger(e.id)) o.id = e.id;
-        return o;
-      });
-    const reg = Array.isArray(datos.registros)
-      ? datos.registros.filter(r => r && Number.isInteger(r.ejercicioId)).map(r => Object.assign({}, r, { tipo: tipoActual(r.tipo) }))
-      : [];
-    const pl = Array.isArray(datos.planes) ? datos.planes.map(limpiarPlan).filter(Boolean) : [];
-    const ok = confirm('ATENCIÓN: importar esta copia BORRARÁ los ejercicios, registros y entrenamientos actuales de este dispositivo.\n\nSe importarán ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + pl.length + ' entrenamientos.\n\n¿Continuar?');
+    let datos;
+    try { datos = JSON.parse((await archivo.text()).replace(/^\ufeff/, '')); }
+    catch (_) { throw new Error('No se puede leer el archivo JSON.'); }
+    const { copia, avisos } = validarCopia(datos);
+    const resumen = c => c.ejercicios.length + ' ejercicios, ' + c.registros.length + ' series y ' + c.planes.length + ' entrenamientos';
+    const actual = await BD.leerCopia();
+    const ok = confirm('ATENCIÓN: esta copia REEMPLAZARÁ todos los datos deportivos de este dispositivo. No los combina.\n\nActuales: ' +
+      resumen(actual) + '.\nSe restaurarán: ' + resumen(copia) + '.\n\n' +
+      (avisos.length ? avisos.join('\n') + '\n\n' : '') +
+      'Asegúrate de haber exportado una copia reciente y cerrado las otras ventanas de NEMEA.\n¿Continuar?');
     if (!ok) { mensaje('Importación cancelada. No se ha cambiado nada.'); return; }
-    await BD.reemplazarTodos(ej);
-    await BD.reemplazarTodosRegistros(reg);
-    await BD.reemplazarTodosPlanes(pl);
-    await cargar();
-    mensaje('Copia importada: ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + pl.length + ' entrenamientos.');
+    await BD.restaurarCopia(copia);
+    restaurada = true;
+    // Cerrar fichas antiguas para impedir guardar datos de antes de la restauración.
+    ['modal', 'modal-plan-form', 'modal-plan', 'modal-dia', 'modal-ejercicio'].forEach(id => $(id).classList.add('oculto'));
+    editandoId = ejercicioAbierto = editandoRegistroId = planAbierto = planEditando = diaAbierto = null;
+    ejercicioDesdeDia = false;
+    diasForm = [];
+    await cargar(true);
+    const activa = document.querySelector('.pestana.activa');
+    if (activa && activa.dataset.vista === 'vista-records') activa.click();
+    mensaje('Copia importada: ' + resumen(copia) + '.');
   } catch (e) {
-    mensaje('El archivo no es una copia válida de NEMEA. No se ha cambiado nada.', true);
+    mensaje(restaurada ? 'La copia se guardó, pero no se pudo actualizar la pantalla. Cierra y vuelve a abrir NEMEA.'
+      : 'Importación rechazada. No se ha cambiado nada.\n' + (e && e.message ? e.message : 'Error de almacenamiento.'), true);
+  } finally {
+    importandoJSON = false;
+    botones.forEach(b => b.disabled = false);
   }
 };
 
