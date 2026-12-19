@@ -119,7 +119,7 @@ const NEMEA_MODELO = (() => {
     }
     const origen = structuredClone(entrada);
     if (propio(origen,'app') || propio(origen,'formato')) {
-      exigir(origen.app === 'APP GYM' && Number.isInteger(origen.formato) && origen.formato >= 1 && origen.formato <= 9,
+      exigir(origen.app === 'APP GYM' && Number.isInteger(origen.formato) && origen.formato >= 1 && origen.formato <= 10,
         'Formato de origen no compatible con este ensayo.');
     }
     for (const nombre of ['ejercicios','registros','planes']) {

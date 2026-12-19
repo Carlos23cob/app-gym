@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.webp">
 <link rel="apple-touch-icon" href="icon-192.webp">
-<link rel="stylesheet" href="styles.css?v=119">
+<link rel="stylesheet" href="styles.css?v=120">
 </head>
 <body>
 <header class="cabecera">
@@ -71,7 +71,7 @@
   </section>
 
   <p class="version" id="estado-red"></p>
-  <p class="version" id="version-nemea">NEMEA v1.19 · Planes y bloques</p>
+  <p class="version" id="version-nemea">NEMEA v1.20 · Registro universal</p>
   <p id="aviso-version" class="mensaje error" hidden></p>
 </main>
 
@@ -190,7 +190,7 @@
     <p id="info-ejercicio" class="suave"></p>
     <div id="ultimo-registro" class="tarjeta-interna"></div>
     <h4 id="titulo-registro">Añadir serie</h4>
-    <p id="registro-pendiente" class="suave" hidden>El registro específico de esta capacidad estará disponible en v1.20.</p>
+    <p id="registro-pendiente" class="suave" hidden>Clasifica este ejercicio antes de añadir series nuevas. Puedes consultar y editar tus registros históricos.</p>
     <form id="formulario-registro">
       <label>Fecha
         <input id="r-fecha" type="date" required>
@@ -198,18 +198,24 @@
       <label>Número de serie
         <input id="r-serie" type="number" min="1" step="1" required>
       </label>
-      <label>Tipo de serie
-        <select id="r-tipo" required></select>
+      <label id="r-tipo-label">Tipo de serie
+        <select id="r-tipo"></select>
       </label>
-      <label id="r-peso-label">Peso en kg (opcional)
-        <input id="r-peso" type="number" min="0" step="0.5" placeholder="Déjalo vacío para peso corporal o gomas">
-      </label>
-      <label id="r-reps-label">Repeticiones
-        <input id="r-reps" type="text" inputmode="text" autocomplete="off" placeholder="Ej: 12 o 12-16">
-      </label>
-      <label id="r-seg-label">Tiempo en segundos
-        <input id="r-seg" type="number" min="1" step="1" placeholder="Ej: 30">
-      </label>
+      <div class="mediciones-serie">
+        <label id="r-peso-label">Peso (kg)
+          <input id="r-peso" type="number" min="0" step="any" inputmode="decimal" placeholder="kg">
+        </label>
+        <label id="r-reps-label">Repeticiones
+          <input id="r-reps" type="text" inputmode="text" autocomplete="off" placeholder="Ej: 12-16">
+        </label>
+        <label id="r-seg-label">Tiempo (s)
+          <input id="r-seg" type="number" min="0" step="any" inputmode="decimal" placeholder="s">
+        </label>
+        <label id="r-metros-label">Distancia (m)
+          <input id="r-metros" type="number" min="0" step="any" inputmode="decimal" placeholder="m">
+        </label>
+      </div>
+      <p class="suave">Introduce solo las mediciones que necesites.</p>
       <label>Notas (opcional)
         <input id="r-notas" type="text" maxlength="120" placeholder="Ej: pausa 2 segundos">
       </label>
@@ -280,21 +286,21 @@
 
 <div id="zona-impresion"></div>
 
-<script src="modelo.js?v=119"></script>
-<script src="db.js?v=119"></script>
-<script src="app-v119.js?v=119"></script>
-<script src="datos.js?v=119"></script>
-<script src="temporizador.js?v=119"></script>
-<script src="records.js?v=119"></script>
-<script src="recordatorio.js?v=119"></script>
+<script src="modelo.js?v=120"></script>
+<script src="db.js?v=120"></script>
+<script src="app-v120.js?v=120"></script>
+<script src="datos.js?v=120"></script>
+<script src="temporizador.js?v=120"></script>
+<script src="records.js?v=120"></script>
+<script src="recordatorio.js?v=120"></script>
 <script>
   // No dar por actualizada una página si el código cargado no corresponde a esta entrega.
   (function(){
     const esperadas=['Fuerza','Resistencia','Coordinación y agilidad','Flexibilidad y movilidad','Velocidad y potencia'];
     const filtro=document.getElementById('filtro-familia');
     const valores=Array.from(filtro.options,o=>o.value);
-    const correctos=window.NEMEA_BUILD==='1.19' && esperadas.every(v=>valores.includes(v) && Array.from(document.getElementById("p-tipo").options,o=>o.value).includes(v)) &&
-      typeof BD!=='undefined' && typeof BD.migrarCatalogo==='function';
+    const correctos=window.NEMEA_BUILD==='1.20' && esperadas.every(v=>valores.includes(v) && Array.from(document.getElementById("p-tipo").options,o=>o.value).includes(v)) &&
+      typeof BD!=='undefined' && typeof BD.migrarCatalogo==='function' && typeof contextoDeRegistro==='function' && !!document.getElementById('r-metros');
     if(!correctos){
       document.getElementById('version-nemea').textContent='Actualización incompleta';
       const aviso=document.getElementById('aviso-version');

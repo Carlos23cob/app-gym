@@ -15,12 +15,12 @@ function calcularRecordsEjercicio(regs) {
   const res = {};
   orden.forEach(r => {
     const tipo = tipoActual(r.tipo || '');
-    if (tipo.startsWith('Calent.') || tipo.startsWith('Aprox.')) return;
-    const g = grupoSerie(tipo);
+    if (tipo.startsWith('Calent.') || tipo.startsWith('Aprox.') || tipo==='Aproximación') return;
+    const g = grupoSerie(tipo,r);
     if (!GRUPOS_RECORD.includes(g)) return;
     if (!hayValor(r.peso) || Number(r.peso) <= 0) return;   // sin peso no hay récord de peso
     const peso = Number(r.peso);
-    const reps = (hayValor(r.reps) && !hayValor(r.segundos)) ? Number(r.reps) : null;
+    const reps = (hayValor(r.reps) && (r.clasificacionEjecucion || !hayValor(r.segundos))) ? Number(r.reps) : null;
     if (!res[g]) res[g] = { peso: null, serie: null };
     if (!res[g].peso || peso > res[g].peso.valor) {
       res[g].peso = { valor: peso, reps: reps, fecha: r.fecha };

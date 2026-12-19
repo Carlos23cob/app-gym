@@ -1,5 +1,5 @@
-// NEMEA v1.19 — Planes y bloques
-window.NEMEA_BUILD='1.19';
+// NEMEA v1.20 — Registro universal de series
+window.NEMEA_BUILD='1.20';
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
@@ -11,18 +11,20 @@ const ZONAS = { 'Muscular': GRUPOS, 'Movilidad': ZONAS_MOVILIDAD, 'Flexibilidad'
 const CARGAS = ['Barra','Mancuerna','Máquina','Polea','Peso corporal','Gomas'];
 
 // Tipos de serie de cada familia. El número entre paréntesis es el rango de repeticiones habitual (solo informativo)
-const TIPOS_SERIE_POR_FAMILIA = {
-  'Muscular': [
-    'Calent. (8-12)', 'Aprox. (3-5)',
-    'Hpf.RIR.3 (8-12)', 'Hpf.RIR.2 (8-12)', 'Hpf.RIR.1 (8-12)', 'Hpf.RIR.0 (8-12)',
-    'Fuerza Max. (3-5)', 'Prueb.F.Max. (1)', 'Resist. (15-20)',
-    'Isométrico', 'Potencia', 'Pliométrica', 'Fallo (8-15)', 'Drop-set'
-  ],
-  'Movilidad': ['Calentamiento', 'Descarga'],
-  'Flexibilidad': ['Flexibilidad']
+const TIPOS_FUERZA = ['Calentamiento','Aproximación','Fuerza máxima (1RM)','Fuerza máxima (3-5 rep.)','RIR 3','RIR 2','RIR 1','RIR 0','Fallo','Drop-set','Resistencia muscular (15-20 rep.)','Isométrica'];
+const TIPOS_FLEX = ['Corta (5-10 s)','Media (10-30 s)','Larga (30-60 s)'];
+const ACENTOS_CAPACIDAD={'Fuerza':'#ef4444','Resistencia':'#fb923c','Coordinación y agilidad':'#60a5fa','Flexibilidad y movilidad':'#4ade80','Velocidad y potencia':'#facc15'};
+let contextoRegistro=null;
+function tiposSerieContexto(c) {
+  return c?.bloque==='Fuerza'?TIPOS_FUERZA:c?.bloque==='Flexibilidad y movilidad'&&c.tipo==='Flexibilidad'?TIPOS_FLEX:[];
+}
+function contextoDeRegistro(ej,aparicion) {
+  const c=clasificacionDe(ej);
+  return {version:1,bloque:c.bloque,tipo:c.bloque==='Fuerza'?aparicion?.tipoObjetivo||null:c.tipo,subtipo:c.subtipo};
+}
+const TIPOS_EQUIVALENTES={
+  'Calent. (8-12)':'Calentamiento','Aprox. (3-5)':'Aproximación','Hpf.RIR.3 (8-12)':'RIR 3','Hpf.RIR.2 (8-12)':'RIR 2','Hpf.RIR.1 (8-12)':'RIR 1','Hpf.RIR.0 (8-12)':'RIR 0','Fuerza Max. (3-5)':'Fuerza máxima (3-5 rep.)','Prueb.F.Max. (1)':'Fuerza máxima (1RM)','Resist. (15-20)':'Resistencia muscular (15-20 rep.)','Isométrico':'Isométrica','Fallo (8-15)':'Fallo'
 };
-const TIPO_POR_DEFECTO = { 'Muscular': 'Hpf.RIR.3 (8-12)', 'Movilidad': 'Calentamiento', 'Flexibilidad': 'Flexibilidad' };
-
 // Nombres antiguos de versiones anteriores -> nombre actual (para no perder los registros ya guardados)
 const TIPOS_ANTIGUOS = {
   'Calent.': 'Calent. (8-12)', 'Aprox.': 'Aprox. (3-5)',
@@ -30,7 +32,7 @@ const TIPOS_ANTIGUOS = {
   'Hpf.RIR.1': 'Hpf.RIR.1 (8-12)', 'Hpf.RIR.0': 'Hpf.RIR.0 (8-12)',
   'Fuerza Max.': 'Fuerza Max. (3-5)', 'Fallo': 'Fallo (8-15)'
 };
-function tipoActual(t) { return TIPOS_ANTIGUOS[t] || t; }
+function tipoActual(t) { return Object.hasOwn(TIPOS_ANTIGUOS,t) ? TIPOS_ANTIGUOS[t] : t; }
 const TIPOS_DIA = ['Full body','Empuje','Tirón','Pierna','Torso'];
 const MAX_SEMANAS = 12;
 const MAX_DIAS = 7;
@@ -101,9 +103,7 @@ function etiquetasClasificacion(e) {
   return [c.bloque || SIN_CLASIFICAR,c.tipo,c.subtipo,c.pendiente && c.bloque ? 'Pendiente de clasificar' : null].filter(Boolean);
 }
 function descripcionEj(e) { return [...etiquetasClasificacion(e),e.grupo,e.carga].filter(Boolean).join(' · '); }
-function registroNuevoPendiente(e) {
-  return e.origenCatalogo === 'v1.18' && ['Coordinación y agilidad','Velocidad y potencia'].includes(clasificacionDe(e).bloque);
-}
+
 function categoriaDe(dia, id) { const c = dia.categorias && dia.categorias[id]; return CATEGORIAS.includes(c) ? c : ''; }
 function crear(tag, clase, texto) {
   const el = document.createElement(tag);
@@ -138,10 +138,6 @@ async function cargar(propagarError = false) {
     ejercicios = await BD.todos();
     registros = await BD.todosRegistros();
     planes = await BD.todosPlanes();
-    if (registros.some(r => TIPOS_ANTIGUOS[r.tipo])) {
-      registros.forEach(r => { r.tipo = tipoActual(r.tipo); });
-      await BD.reemplazarTodosRegistros(registros);
-    }
 
   } catch (err) {
     if (propagarError) throw err;
@@ -555,27 +551,31 @@ $('dia-notas').addEventListener('change', async () => {
 });
 
 function esfuerzoTexto(r) {
-  const hayPeso = !(r.peso === null || r.peso === undefined || r.peso === '');
-  const peso = hayPeso ? r.peso + ' kg' : null;
-  if (r.segundos !== null && r.segundos !== undefined && r.segundos !== '') {
-    return (peso ? peso + ' · ' : '') + r.segundos + ' s';
-  }
-  return (peso || 'Sin peso') + ' × ' + (r.repsTexto || r.reps) + ' reps';
+  const datos=[], decimal=v=>String(v).replace('.',',');
+  if(hayValor(r.peso)) datos.push(decimal(r.peso)+' kg');
+  if(hayValor(r.reps)) datos.push((r.repsTexto||decimal(r.reps))+' reps');
+  if(hayValor(r.segundos)) datos.push(decimal(r.segundos)+' s');
+  if(hayValor(r.metros)) datos.push(decimal(r.metros)+' m');
+  return datos.join(' · ') || 'Sin mediciones';
 }
-
+function clasificacionSerie(r) {
+  const c=r.clasificacionEjecucion;
+  if(!c) return '';
+  return [c.bloque,c.tipo,c.subtipo].filter(Boolean).join(' · ');
+}
 function resumenUltimo(id) {
-  const del = registrosDeEjercicio(id);
-  if (!del.length) return 'Sin registros todavía.';
-  const fecha = del.map(r => r.fecha).sort().reverse()[0];
-  const series = del.filter(r => r.fecha === fecha).sort((a, b) => a.serie - b.serie);
-  return 'Último (' + fechaBonita(fecha) + '): ' + series.map(r => esfuerzoTexto(r) + ' (' + r.tipo + ')').join(' · ');
+  const del=registrosDeEjercicio(id);
+  if(!del.length)return 'Sin registros todavía.';
+  const fecha=del.map(r=>r.fecha).sort().reverse()[0];
+  const series=del.filter(r=>r.fecha===fecha).sort((a,b)=>a.serie-b.serie);
+  return 'Último ('+fechaBonita(fecha)+'): '+series.map(textoSerie).join(' · ');
 }
 
 function pintarEjerciciosDia() {
   const zona=$('lista-ejercicios-dia'); zona.textContent='';
   const bloques=diaActual().bloques;
   if(!bloques.length) zona.appendChild(crear('p','suave','Añade un bloque para organizar este día.'));
-  const colores={'Fuerza':'#8cb9ff','Resistencia':'#f4a261','Coordinación y agilidad':'#c7a6ff','Flexibilidad y movilidad':'#75c9a5','Velocidad y potencia':'#f1ce70'};
+  const colores=ACENTOS_CAPACIDAD;
   const mover=(arr,i,c)=>{const j=i+c;if(j>=0&&j<arr.length)[arr[i],arr[j]]=[arr[j],arr[i]];};
   const accionesOrden=(arr,i,borrar)=> {
     const ac=crear('div','acciones');
@@ -622,7 +622,7 @@ function pintarEjerciciosDia() {
         zonaGraf.style.display = sd.abierto ? '' : 'none';
         if (sd.abierto) pintarEstadisticasEn(zonaGraf, ej, sd); else zonaGraf.textContent = '';
       });
-      reg.append(boton(registroNuevoPendiente(ej)?'Abrir ficha':'Registrar series', 'principal', () => abrirEjercicio(ej, true)), btnGraf);
+      reg.append(boton('Registrar series', 'principal', () => abrirEjercicio(ej, true, b.bloque===clasificacionDe(ej).bloque?a:null)), btnGraf);
       fila.appendChild(reg);
       zonaGraf.style.display = sd.abierto ? '' : 'none';
       if (sd.abierto) pintarEstadisticasEn(zonaGraf, ej, sd);
@@ -683,23 +683,29 @@ $('btn-cerrar-dia').onclick = () => {
 // ---------- Ficha del ejercicio y registros ----------
 function registrosDeEjercicio(id) { return registros.filter(r => r.ejercicioId === id); }
 function textoSerie(r) {
-  return 'Serie ' + r.serie + ': ' + esfuerzoTexto(r) + ' · ' + r.tipo + (r.notas ? ' · ' + r.notas : '');
+  return ['Serie '+r.serie+': '+esfuerzoTexto(r),r.tipo,clasificacionSerie(r),r.notas].filter(Boolean).join(' · ');
 }
-
-function modoTiempo() {
-  return !!ejercicioAbierto && (familiaDe(ejercicioAbierto) === 'Flexibilidad' || $('r-tipo').value === 'Isométrico');
+function ajustarCamposRegistro(c, historico) {
+  const tipos=tiposSerieContexto(c);
+  const sel=$('r-tipo');
+  rellenar(sel,tipos, 'Sin tipo de serie');
+  // Un histórico nunca pierde su etiqueta, aunque ya no esté en el catálogo.
+  if(historico && !tipos.includes(historico)) sel.add(new Option(historico+' (histórico)',historico));
+  sel.value=historico||'';
+  if(!tipos.includes(sel.value) && !historico) sel.value='';
+  $('r-tipo-label').hidden=!tipos.length&&!historico;
+  $('modal-ejercicio').style.setProperty('--acento-serie',ACENTOS_CAPACIDAD[c?.bloque]||'#ef4444');
 }
-function ajustarCamposRegistro() {
-  const tiempo = modoTiempo();
-  const flexibilidad = ejercicioAbierto && familiaDe(ejercicioAbierto) === 'Flexibilidad';
-  $('r-reps-label').style.display = tiempo ? 'none' : '';
-  $('r-seg-label').style.display = tiempo ? '' : 'none';
-  $('r-peso-label').style.display = flexibilidad ? 'none' : '';
-  $('r-reps').required = !tiempo;
-  $('r-seg').required = tiempo;
+function limpiarMediciones(){
+  for(const id of ['r-peso','r-reps','r-seg','r-metros','r-notas']) $(id).value='';
 }
-$('r-tipo').addEventListener('change', ajustarCamposRegistro);
-
+function tipoCompatiblePrecarga(r,c) {
+  const lista=tiposSerieContexto(c),tipo=tipoActual(r.tipo);
+  if(r.clasificacionEjecucion && r.clasificacionEjecucion.bloque!==c.bloque)return null;
+  if(!r.clasificacionEjecucion && tipo==='Calentamiento')return null; // etiqueta histórica de movilidad
+  const equivalente=TIPOS_EQUIVALENTES[tipo]||tipo;
+  return lista.includes(equivalente)?equivalente:null;
+}
 function pintarUltimoRegistro() {
   const zona = $('ultimo-registro');
   zona.textContent = '';
@@ -744,8 +750,18 @@ function pintarHistorial() {
 const RANGOS_STATS = [['todo','Todo el historial'],['30','Últimos 30 días'],['90','Últimos 3 meses'],['180','Últimos 6 meses'],['365','Último año']];
 let statsModal = { grupo: '', rango: 'todo' };   // filtros de la ficha del ejercicio
 const statsDia = {};                              // filtros de las gráficas dentro de un día del plan (por ejercicio)
-function grupoSerie(tipo) {
+function grupoSerie(tipo, r) {
   const t = tipoActual(tipo || '');
+  if(t==='Calentamiento' && r?.clasificacionEjecucion?.bloque==='Fuerza') return 'Calentamiento';
+  if(t==='Aproximación') return 'Fuerza máxima';
+  if(/^RIR [0-3]$/.test(t)) return 'Hipertrofia';
+  if(t==='Fuerza máxima (1RM)' || t==='Fuerza máxima (3-5 rep.)') return 'Fuerza máxima';
+  if(TIPOS_FLEX.includes(t)) return 'Flexibilidad';
+  if(!t && r?.clasificacionEjecucion) {
+    const c=r.clasificacionEjecucion;
+    if(c.bloque==='Flexibilidad y movilidad') return c.tipo==='Flexibilidad'?'Flexibilidad':'Movilidad';
+    // Sin tipo de serie: no deducir récord de potencia/pliometría.
+  }
   if (t.startsWith('Hpf.RIR') || t.startsWith('Fallo') || t.startsWith('Drop-set')) return 'Hipertrofia';
   if (t.startsWith('Resist')) return 'Resistencia';
   if (t.startsWith('Aprox') || t.startsWith('Fuerza Max') || t.startsWith('Prueb.F.Max')) return 'Fuerza máxima';
@@ -767,18 +783,20 @@ function desdeRango(rango) {
 function numBonito(n) { return String(Math.round(n * 100) / 100).replace('.', ','); }
 
 // Un punto por fecha: peso más alto del día y repeticiones (o segundos) más altas del día
-function puntosStats(regs) {
+function puntosStats(regs, unidad="reps") {
   const porFecha = {};
   regs.forEach(r => {
     const p = porFecha[r.fecha] || (porFecha[r.fecha] = { fecha: r.fecha, peso: null, valor: null });
     if (hayValor(r.peso) && (p.peso === null || r.peso > p.peso)) p.peso = Number(r.peso);
-    const v = hayValor(r.segundos) ? r.segundos : r.reps;
+    const v = r[unidad==="s"?"segundos":unidad==="m"?"metros":"reps"];
     if (hayValor(v) && (p.valor === null || v > p.valor)) p.valor = Number(v);
   });
   return Object.values(porFecha).sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
-function dibujarGraficaEjercicio(puntos, unidad) {
+function unidadesStats(regs){const u=['reps','s','m'].filter(k=>regs.some(r=>hayValor(r[k==='s'?'segundos':k==='m'?'metros':'reps'])));return u.length?u:['reps'];}
+function nombreUnidad(u){return u==='s'?'Segundos':u==='m'?'Metros':'Repeticiones';}
+function dibujarGraficaEjercicio(puntos, unidad, acento='#ef4444') {
   const W = 360, H = 250, ml = 42, mr = 42, mt = 24, mb = 38;
   const ancho = W - ml - mr, alto = H - mt - mb;
   const svg = elSvg('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'grafica', role: 'img', 'aria-label': 'Gráfica de peso y ' + unidad });
@@ -797,7 +815,7 @@ function dibujarGraficaEjercicio(puntos, unidad) {
     const y = mt + alto * i / 4;
     svg.appendChild(elSvg('line', { x1: ml, y1: y, x2: W - mr, y2: y, stroke: '#26262a', 'stroke-width': '1' }));
     if (ePeso) {
-      const t = elSvg('text', { x: ml - 5, y: y + 4, 'text-anchor': 'end', fill: '#ef4444', 'font-size': '10' });
+      const t = elSvg('text', { x: ml - 5, y: y + 4, 'text-anchor': 'end', fill: acento, 'font-size': '10' });
       t.textContent = numBonito(ePeso.max - (ePeso.max - ePeso.min) * i / 4);
       svg.appendChild(t);
     }
@@ -814,7 +832,7 @@ function dibujarGraficaEjercicio(puntos, unidad) {
     if (pts.length > 1) svg.appendChild(elSvg('polyline', { points: pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' '), fill: 'none', stroke: color, 'stroke-width': '2.5', 'stroke-linejoin': 'round' }));
     pts.forEach(q => svg.appendChild(elSvg('circle', { cx: q[0].toFixed(1), cy: q[1].toFixed(1), r: '4', fill: color })));
   };
-  linea('peso', ePeso, '#ef4444');
+  linea('peso', ePeso, acento);
   linea('valor', eVal, '#f2f2f3');
   const etiquetaX = (i, ancla) => {
     const t = elSvg('text', { x: xDe(i), y: H - mb + 16, 'text-anchor': ancla, fill: '#9a9aa2', 'font-size': '10' });
@@ -824,10 +842,10 @@ function dibujarGraficaEjercicio(puntos, unidad) {
   };
   if (puntos.length === 1) etiquetaX(0, 'middle');
   else { etiquetaX(0, 'start'); etiquetaX(puntos.length - 1, 'end'); }
-  const lp = elSvg('text', { x: ml, y: 12, 'text-anchor': 'start', fill: '#ef4444', 'font-size': '11' });
+  const lp = elSvg('text', { x: ml, y: 12, 'text-anchor': 'start', fill: acento, 'font-size': '11' });
   lp.textContent = '● Peso (kg)';
   const lv = elSvg('text', { x: W - mr, y: 12, 'text-anchor': 'end', fill: '#f2f2f3', 'font-size': '11' });
-  lv.textContent = '● ' + (unidad === 's' ? 'Segundos' : 'Repeticiones');
+  lv.textContent = '● ' + nombreUnidad(unidad);
   svg.append(lp, lv);
   return svg;
 }
@@ -842,7 +860,7 @@ function pintarEstadisticasEn(zona, ej, est) {
     zona.appendChild(crear('p', 'suave', 'Cuando guardes series verás aquí la evolución.'));
     return;
   }
-  const grupos = ORDEN_GRUPOS_SERIE.filter(g => todos.some(r => grupoSerie(r.tipo) === g));
+  const grupos = ORDEN_GRUPOS_SERIE.filter(g => todos.some(r => grupoSerie(r.tipo,r) === g));
   if (!grupos.includes(est.grupo)) est.grupo = (grupos.length > 1 && grupos[0] === 'Calentamiento') ? grupos[1] : grupos[0];
 
   const selG = document.createElement('select');
@@ -858,16 +876,13 @@ function pintarEstadisticasEn(zona, ej, est) {
   zona.append(l1, l2);
 
   const desde = desdeRango(est.rango);
-  const regs = todos.filter(r => grupoSerie(r.tipo) === est.grupo && (!desde || r.fecha >= desde));
-  const puntos = puntosStats(regs);
-  if (!puntos.length) {
-    zona.appendChild(crear('p', 'suave', 'No hay series de este tipo en ese periodo.'));
-    return;
+  const regs = todos.filter(r => grupoSerie(r.tipo,r) === est.grupo && (!desde || r.fecha >= desde));
+  if (!regs.length) {
+    zona.appendChild(crear('p','suave','No hay series de este tipo en ese periodo.'));return;
   }
-  const unidad = regs.some(r => hayValor(r.segundos)) ? 's' : 'reps';
-  zona.appendChild(crear('p', 'ej-notas', 'Un punto por día: peso más alto y ' + (unidad === 's' ? 'segundos' : 'repeticiones') + ' más altas de ese día (solo series de ' + est.grupo + ').'));
-  zona.appendChild(dibujarGraficaEjercicio(puntos, unidad));
-
+  const unidades=unidadesStats(regs);
+  zona.appendChild(crear('p','ej-notas','Máximos diarios de peso y de cada unidad registrada.'));
+  unidades.forEach(u=>zona.appendChild(dibujarGraficaEjercicio(puntosStats(regs,u),u,ACENTOS_CAPACIDAD[clasificacionDe(ej).bloque])));
   // Mejores marcas = RÉCORDS (mismo cálculo que la pestaña Récords; usa todo el historial del ejercicio)
   const marcas = crear('div', 'tarjeta-interna');
   marcas.appendChild(crear('p', 'ultimo-titulo', 'Mejores marcas - RECORDS (' + est.grupo + ')'));
@@ -878,10 +893,10 @@ function pintarEstadisticasEn(zona, ej, est) {
 
   const tabla = crear('div', 'tarjeta-interna');
   tabla.appendChild(crear('p', 'ultimo-titulo', 'Valores por día'));
-  puntos.slice().reverse().forEach(p => {
-    tabla.appendChild(crear('p', 'serie-linea', fechaBonita(p.fecha) + ': ' +
-      (p.peso !== null ? numBonito(p.peso) + ' kg' : 'sin peso') + ' · ' +
-      (p.valor !== null ? p.valor + (unidad === 's' ? ' s' : ' reps') : '-')));
+  const fechas=[...new Set(regs.map(r=>r.fecha))].sort().reverse();
+  fechas.forEach(f=>{const del=regs.filter(r=>r.fecha===f);
+    const max=k=>{const datos=del.filter(r=>hayValor(r[k])).map(r=>r[k]);return datos.length?Math.max(...datos):null;};
+    tabla.appendChild(crear('p','serie-linea',fechaBonita(f)+': '+esfuerzoTexto({peso:max('peso'),reps:max('reps'),segundos:max('segundos'),metros:max('metros')})));
   });
   zona.appendChild(tabla);
 }
@@ -909,49 +924,44 @@ function precargarUltima() {
   if (!ejercicioAbierto || editandoRegistroId !== null) return null;
   const r = ultimaSerieDe(ejercicioAbierto.id, $('r-fecha').value);
   if (!r) return null;
-  const tipo = tipoActual(r.tipo);
-  if ([...$('r-tipo').options].some(o => o.value === tipo)) $('r-tipo').value = tipo;
+  const tipo = tipoCompatiblePrecarga(r,contextoRegistro);
+  if(tipo) $('r-tipo').value=tipo;
   $('r-peso').value = hayValor(r.peso) ? r.peso : '';
   $('r-reps').value = r.repsTexto ? r.repsTexto : (hayValor(r.reps) ? r.reps : '');
   $('r-seg').value = hayValor(r.segundos) ? r.segundos : '';
+  $('r-metros').value = hayValor(r.metros) ? r.metros : '';
   $('r-notas').value = '';
-  ajustarCamposRegistro();
   return r;
 }
 
-function abrirEjercicio(ej, desdeDia) {
+function abrirEjercicio(ej, desdeDia, aparicion=null) {
   ejercicioAbierto = ej;
   ejercicioDesdeDia = !!(desdeDia && diaAbierto);
   editandoRegistroId = null;
   statsModal = { grupo: '', rango: 'todo' };
-  const familia = familiaDe(ej);
+  contextoRegistro=contextoDeRegistro(ej,aparicion);
   $('titulo-ejercicio').textContent = ej.nombre;
   const contexto = ejercicioDesdeDia ? planAbierto.nombre + ' · ' + etiquetaDia() + ' · ' : '';
-  $('info-ejercicio').textContent = contexto + descripcionEj(ej) + (ej.notas ? ' · ' + ej.notas : '');
-  rellenar($('r-tipo'), TIPOS_SERIE_POR_FAMILIA[familia]);
+  $('info-ejercicio').textContent = contexto + descripcionEj(ej) + (contextoRegistro.bloque==='Fuerza'&&contextoRegistro.tipo?' · Objetivo: '+contextoRegistro.tipo:'') + (ej.notas ? ' · ' + ej.notas : '');
+  ajustarCamposRegistro(contextoRegistro);
   $('r-fecha').value = new Date().toLocaleDateString('sv-SE');
-  $('r-peso').value = '';
-  $('r-reps').value = '';
-  $('r-seg').value = '';
-  $('r-notas').value = '';
-  $('r-tipo').value = TIPO_POR_DEFECTO[familia];
+  limpiarMediciones();
   $('mensaje-registro').textContent = '';
   $('btn-guardar-registro').textContent = 'Guardar serie';
   $('btn-cerrar-ejercicio').textContent = ejercicioDesdeDia ? 'Volver al día' : 'Cerrar';
   $('r-serie').value = siguienteSerie();
-  ajustarCamposRegistro();
   if (precargarUltima()) $('mensaje-registro').textContent = 'Campos rellenados con tu última serie. Cambia lo que haga falta y guarda.';
   pintarUltimoRegistro();
   pintarHistorial();
-  $('registro-pendiente').hidden=!registroNuevoPendiente(ej);
-  $('titulo-registro').hidden=registroNuevoPendiente(ej);
-  $('formulario-registro').hidden=registroNuevoPendiente(ej);
+  $('registro-pendiente').hidden=!!contextoRegistro.bloque;
+  $('titulo-registro').hidden=!contextoRegistro.bloque;
+  $('formulario-registro').hidden=!contextoRegistro.bloque;
   $('modal-ejercicio').classList.remove('oculto');
 }
 
 $('btn-cerrar-ejercicio').onclick = () => {
   $('modal-ejercicio').classList.add('oculto');
-  ejercicioAbierto = null;
+  ejercicioAbierto = null; contextoRegistro=null;
   editandoRegistroId = null;
   if (ejercicioDesdeDia && diaAbierto) pintarEjerciciosDia();
   else cargar();
@@ -959,55 +969,56 @@ $('btn-cerrar-ejercicio').onclick = () => {
 };
 
 $('r-fecha').addEventListener('change', () => {
-  if (ejercicioAbierto && editandoRegistroId === null) $('r-serie').value = siguienteSerie();
+  if (ejercicioAbierto && editandoRegistroId === null) { $('r-serie').value = siguienteSerie(); limpiarMediciones(); ajustarCamposRegistro(contextoRegistro);precargarUltima(); }
 });
 
 $('formulario-registro').addEventListener('submit', async ev => {
   ev.preventDefault();
-  if (!ejercicioAbierto || (registroNuevoPendiente(ejercicioAbierto)&&editandoRegistroId===null)) return;
-  const tiempo = modoTiempo();
-  const pesoTexto = $('r-peso').value.trim();
-  const flexibilidad = familiaDe(ejercicioAbierto) === 'Flexibilidad';
-  // v1.15: las repeticiones admiten texto (12-16, 10/8/6, 12+3...). Se guarda el texto y un número para gráficas y récords.
-  const repsTexto = tiempo ? '' : $('r-reps').value.trim();
-  const numerosReps = (repsTexto.match(/\d+(?:[.,]\d+)?/g) || []).map(n => Number(n.replace(',', '.')));
-  if (!tiempo && !numerosReps.length) {
-    $('mensaje-registro').textContent = 'Escribe al menos un número en repeticiones (por ejemplo 12 o 12-16).';
-    $('mensaje-registro').className = 'mensaje error';
-    return;
+  if(!ejercicioAbierto || (!contextoRegistro?.bloque && editandoRegistroId===null)) return;
+  const error=txt=>{$('mensaje-registro').textContent=txt;$('mensaje-registro').className='mensaje error';};
+  const repsTexto=$('r-reps').value.trim();
+  const nums=(repsTexto.match(/\d+(?:[.,]\d+)?/g)||[]).map(n=>Number(n.replace(',','.')));
+  if(repsTexto&&(!nums.length||nums.some(n=>!Number.isFinite(n))||/(^|[\s/+])[-−]\d/.test(repsTexto)))return error('Repeticiones no válidas. Escribe un número no negativo o texto como 12-16.');
+  const numero=id=>$(id).value.trim()===''?null:Number($(id).value);
+  const reps=repsTexto?nums.reduce((a,b)=>Math.min(a,b),Infinity):null;
+  const peso=numero('r-peso'),segundos=numero('r-seg'),metros=numero('r-metros');
+  const valores=[peso,reps,segundos,metros];
+  if(valores.every(v=>v===null))return error('Introduce al menos una medición: kg, repeticiones, segundos o metros.');
+  if(valores.some(v=>v!==null&&(!Number.isFinite(v)||v<0)))return error('Las mediciones deben ser números no negativos.');
+  const anterior=editandoRegistroId===null?null:registros.find(r=>r.id===editandoRegistroId);
+  const registro={...(anterior||{}),ejercicioId:ejercicioAbierto.id,fecha:$('r-fecha').value,serie:Number($('r-serie').value),
+    peso,reps,segundos,metros,tipo:$('r-tipo').value||null,notas:$('r-notas').value.trim()};
+  delete registro.repsTexto;
+  if(repsTexto&&!/^\d+$/.test(repsTexto))registro.repsTexto=repsTexto;
+  if(anterior && repsTexto===(anterior.repsTexto || (hayValor(anterior.reps)?String(anterior.reps):''))){
+    registro.reps=anterior.reps;
+    if(Object.hasOwn(anterior,'repsTexto'))registro.repsTexto=anterior.repsTexto;
   }
-  const registro = {
-    ejercicioId: ejercicioAbierto.id, fecha: $('r-fecha').value,
-    serie: Number($('r-serie').value),
-    peso: (flexibilidad || pesoTexto === '') ? null : Number(pesoTexto),
-    reps: tiempo ? null : Math.min(...numerosReps),
-    segundos: tiempo ? Number($('r-seg').value) : null,
-    tipo: $('r-tipo').value, notas: $('r-notas').value.trim()
-  };
-  if (!tiempo && !/^\d+$/.test(repsTexto)) registro.repsTexto = repsTexto; // solo si no es un número simple
-  if (editandoRegistroId !== null) {
-    const anterior=registros.find(r=>r.id===editandoRegistroId);
-    // Mantener propiedades históricas adicionales al editar; repsTexto se actualiza explícitamente.
-    const extra={...anterior}; delete extra.repsTexto;
-    Object.keys(extra).forEach(k=>{if(!Object.hasOwn(registro,k))registro[k]=extra[k];});
-    registro.id=editandoRegistroId;
+  if(!anterior) registro.clasificacionEjecucion=structuredClone(contextoRegistro);
+  // Un histórico sin contexto no se reclasifica al editar mediciones.
+  if(anterior && anterior.tipo!==registro.tipo && !anterior.clasificacionEjecucion) {
+    registro.tipoHistoricoOriginal=anterior.tipoHistoricoOriginal??anterior.tipo;
+    if(registro.tipo==='Calentamiento'&&contextoRegistro.bloque==='Fuerza')registro.clasificacionEjecucion={...contextoRegistro,tipo:null,subtipo:null};
   }
   // Récords: se guardan los de antes para comparar (solo al añadir una serie nueva)
   const recordsAntes = (editandoRegistroId === null && typeof calcularRecordsEjercicio === 'function')
     ? calcularRecordsEjercicio(registrosDeEjercicio(ejercicioAbierto.id)) : null;
+  $('btn-guardar-registro').disabled=true;
   try { await BD.guardarRegistro(registro); } catch (err) {
+    $('btn-guardar-registro').disabled=false;
     $('mensaje-registro').textContent = 'No se pudo guardar la serie.';
     $('mensaje-registro').className = 'mensaje error';
     return;
   }
   editandoRegistroId = null;
+  $('btn-guardar-registro').disabled=false;
   $('btn-guardar-registro').textContent = 'Guardar serie';
   $('mensaje-registro').textContent = 'Serie guardada.';
   $('mensaje-registro').className = 'mensaje';
   registros = await BD.todosRegistros();
   // Aviso si esta serie supera un récord anterior
   if (recordsAntes) {
-    const aviso = textoRecordSuperado(recordsAntes, calcularRecordsEjercicio(registrosDeEjercicio(ejercicioAbierto.id)), grupoSerie(registro.tipo));
+    const aviso = textoRecordSuperado(recordsAntes, calcularRecordsEjercicio(registrosDeEjercicio(ejercicioAbierto.id)), grupoSerie(registro.tipo,registro));
     if (aviso) {
       $('mensaje-registro').textContent = 'Serie guardada.\n' + aviso;
       $('mensaje-registro').className = 'mensaje record';
@@ -1015,30 +1026,28 @@ $('formulario-registro').addEventListener('submit', async ev => {
   }
   pintarUltimoRegistro();
   pintarHistorial();
-  $('r-peso').value = '';
-  $('r-reps').value = '';
-  $('r-seg').value = '';
-  $('r-notas').value = '';
+  limpiarMediciones();
+  ajustarCamposRegistro(contextoRegistro);
   $('r-serie').value = siguienteSerie();
-  precargarUltima();   // la siguiente serie sale ya rellenada con la que acabas de guardar
-  $('formulario-registro').hidden=registroNuevoPendiente(ejercicioAbierto);
+  precargarUltima();
+  $('formulario-registro').hidden=!contextoRegistro.bloque;
 });
 
 function editarRegistro(r) {
   $('formulario-registro').hidden=false;
   editandoRegistroId = r.id;
-  const tipo = tipoActual(r.tipo);
-  if (![...$('r-tipo').options].some(o => o.value === tipo)) $('r-tipo').add(new Option(tipo, tipo));
+  const c=r.clasificacionEjecucion||contextoRegistro;
+  ajustarCamposRegistro(c,r.tipo);
   $('r-fecha').value = r.fecha;
   $('r-serie').value = r.serie;
-  $('r-tipo').value = tipo;
+  $('r-tipo').value = r.tipo||'';
   $('r-peso').value = r.peso === null || r.peso === undefined ? '' : r.peso;
   $('r-reps').value = r.repsTexto ? r.repsTexto : (r.reps === null || r.reps === undefined ? '' : r.reps);
   $('r-seg').value = r.segundos === null || r.segundos === undefined ? '' : r.segundos;
+  $('r-metros').value = hayValor(r.metros)?r.metros:'';
   $('r-notas').value = r.notas || '';
-  ajustarCamposRegistro();
   $('btn-guardar-registro').textContent = 'Guardar cambios';
-  $('mensaje-registro').textContent = 'Editando la serie ' + r.serie + ' del ' + fechaBonita(r.fecha) + '.';
+  $('mensaje-registro').textContent = 'Editando la serie ' + r.serie + ' del ' + fechaBonita(r.fecha) + '.' + (r.clasificacionEjecucion?' · '+clasificacionSerie(r):' · Registro histórico sin contexto nuevo.');
   $('mensaje-registro').className = 'mensaje';
   $('formulario-registro').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
@@ -1047,6 +1056,7 @@ async function borrarRegistro(r) {
   if (!confirm('¿Borrar la serie ' + r.serie + ' del ' + fechaBonita(r.fecha) + '?\n\nEsta acción no se puede deshacer.')) return;
   await BD.borrarRegistro(r.id);
   registros = await BD.todosRegistros();
+  if(editandoRegistroId===r.id){editandoRegistroId=null;limpiarMediciones();ajustarCamposRegistro(contextoRegistro);$('btn-guardar-registro').textContent='Guardar serie';$('mensaje-registro').textContent='Serie borrada.';$('r-serie').value=siguienteSerie();precargarUltima();$('formulario-registro').hidden=!contextoRegistro.bloque;}
   pintarUltimoRegistro();
   pintarHistorial();
 }
@@ -1508,7 +1518,7 @@ function crearPdfEjercicio(ej) {
     const xDe = i => puntos.length === 1 ? px + pw / 2 : px + pw * i / (puntos.length - 1);
     const yDe = (v, e) => py + ph - ph * (v - e.min) / (e.max - e.min);
     texto('● Peso (kg)', px, top + 9, 8.5, false, COL.acento);
-    const lv = '● ' + (unidad === 's' ? 'Segundos' : 'Repeticiones');
+    const lv = '● ' + nombreUnidad(unidad);
     texto(lv, px + pw - pdfAncho(pdfCodifica(lv), false, 8.5), top + 9, 8.5, false, COL.azul);
     for (let i = 0; i <= 4; i++) {
       const yy = py + ph * i / 4;
@@ -1554,17 +1564,17 @@ function crearPdfEjercicio(ej) {
     return terminar(ej.nombre);
   }
 
-  const grupos = ORDEN_GRUPOS_SERIE.filter(g => g !== 'Calentamiento' && todos.some(r => grupoSerie(r.tipo) === g));
+  const grupos = ORDEN_GRUPOS_SERIE.filter(g => g !== 'Calentamiento' && todos.some(r => grupoSerie(r.tipo,r) === g));
   if (grupos.length) {
     asegura(40);
     texto('Evolución por tipo de serie', M, y + 14, 15, true, COL.acento);
     y += 26;
   }
   grupos.forEach(g => {
-    const regs = todos.filter(r => grupoSerie(r.tipo) === g);
-    const puntos = puntosStats(regs);
-    if (!puntos.length) return;
-    const unidad = regs.some(r => hayValor(r.segundos)) ? 's' : 'reps';
+    const regs = todos.filter(r => grupoSerie(r.tipo,r) === g);
+    unidadesStats(regs).forEach(unidad=>{
+    const puntos=puntosStats(regs,unidad);
+    if(!puntos.length)return;
     // Mejores marcas = RÉCORDS (mismo cálculo que la pestaña Récords)
     const lineasRec = lineasRecordsGrupo(todos, g);
     const marcas = lineasRec.length ? ['Mejores marcas - RECORDS'].concat(lineasRec) : [];
@@ -1572,11 +1582,12 @@ function crearPdfEjercicio(ej) {
     const H = 12 + 16 + 12 + hGraf + 6 + marcas.length * 14 + 10;
     asegura(H + 10);
     caja(M, y, CW, H, COL.tarjeta, COL.borde, 10);
-    texto(g, M + 14, y + 25, 13, true, COL.texto);
-    texto('Un punto por día: peso más alto y ' + (unidad === 's' ? 'segundos' : 'repeticiones') + ' más altas de ese día.', M + 14, y + 38, 8.5, false, COL.gris);
+    texto(g+' · '+nombreUnidad(unidad), M + 14, y + 25, 13, true, COL.texto);
+    texto('Máximos diarios de peso y '+nombreUnidad(unidad).toLowerCase()+'.', M + 14, y + 38, 8.5, false, COL.gris);
     graficaPdf(M + 12, y + 44, CW - 24, hGraf, puntos, unidad);
     marcas.forEach((m, i) => texto(m, M + 14, y + 44 + hGraf + 14 + i * 14, 10, false, COL.texto));
     y += H + 10;
+    });
   });
 
   const fechas = [...new Set(todos.map(r => r.fecha))].sort().reverse();

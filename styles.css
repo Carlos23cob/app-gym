@@ -113,3 +113,13 @@ textarea.nota-plan{min-height:60px;margin-bottom:10px;font-size:.95rem}
 .bloque-dia > summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .bloque-dia > label{margin-top:12px}
 .bloque-dia > .tarjeta-interna{margin-top:12px}
+
+/* v1.20: cuatro mediciones independientes, en dos columnas cuando caben. */
+.mediciones-serie{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+.mediciones-serie label{min-width:0;margin-bottom:0}
+@media(max-width:310px){.mediciones-serie{grid-template-columns:1fr}}
+#modal-ejercicio #formulario-registro input:focus,#modal-ejercicio #formulario-registro select:focus{outline-color:var(--acento-serie)}
+#modal-ejercicio #titulo-ejercicio,#modal-ejercicio #titulo-registro{color:var(--acento-serie)}
+#modal-ejercicio #btn-guardar-registro{background:var(--acento-serie);border-color:var(--acento-serie);color:#101012}
+#modal-ejercicio #btn-guardar-registro:focus-visible{outline:2px solid white;outline-offset:3px}
+#modal-ejercicio [hidden]{display:none!important}

@@ -27,7 +27,7 @@ const textoCopia = v => typeof v === 'string';
 function validarCopia(datos) {
   function exigir(condicion, detalle) { if (!condicion) throw new Error(detalle); }
   exigir(objetoCopia(datos) && datos.app === 'APP GYM', 'El archivo no pertenece a NEMEA / APP GYM.');
-  exigir(Number.isInteger(datos.formato) && datos.formato >= 1 && datos.formato <= 9,
+  exigir(Number.isInteger(datos.formato) && datos.formato >= 1 && datos.formato <= 10,
     'Formato de copia desconocido o no compatible con esta versión.');
   const antiguo = datos.formato < 7;
   const avisos = [];
@@ -70,11 +70,20 @@ function validarCopia(datos) {
       exigir(r[k] === null || (typeof r[k] === 'number' && Number.isFinite(r[k]) && r[k] >= 0),
         lugar + ': ' + k + ' no válido.');
     });
-    exigir(r.reps !== null || r.segundos !== null, lugar + ': faltan repeticiones y tiempo.');
-    exigir(textoCopia(r.tipo) && r.tipo.trim(), lugar + ': tipo de serie no válido.');
-    if (Object.hasOwn(TIPOS_ANTIGUOS, r.tipo)) r.tipo = TIPOS_ANTIGUOS[r.tipo];
-    // Los tipos históricos no reconocidos se conservan; evitar claves reservadas del objeto de alias.
-    exigir(!Object.hasOwn(Object.prototype, r.tipo), lugar + ': tipo de serie no válido.');
+    if(Object.hasOwn(r,'metros')) exigir(r.metros===null || (typeof r.metros==='number' && Number.isFinite(r.metros) && r.metros>=0), lugar+': metros no válidos.');
+    exigir([r.peso,r.reps,r.segundos,r.metros].some(v=>v!==null&&v!==undefined),lugar+': faltan mediciones.');
+    exigir(r.tipo===null || (textoCopia(r.tipo) && r.tipo.trim() && !Object.hasOwn(Object.prototype,r.tipo)),lugar+': tipo de serie no válido.');
+    if(datos.formato<10) exigir(r.tipo!==null && (r.reps!==null||r.segundos!==null),lugar+': serie antigua no válida.');
+    if(Object.hasOwn(r,'clasificacionEjecucion')){
+      const c=r.clasificacionEjecucion;
+      exigir(objetoCopia(c)&&c.version===1&&Object.hasOwn(c,'tipo')&&Object.hasOwn(c,'subtipo')&&Object.hasOwn(r,'metros'), lugar+': clasificación de ejecución no válida.');
+      const fuerza=c.bloque==='Fuerza'&&c.subtipo===null&&(c.tipo===null||NEMEA_MODELO.validarClasificacion(c.bloque,c.tipo,c.subtipo,'objetivo'));
+      const movilidad=c.bloque==='Flexibilidad y movilidad'&&c.tipo==='Movilidad'&&c.subtipo===null;
+      exigir(fuerza||movilidad||NEMEA_MODELO.validarClasificacion(c.bloque,c.tipo,c.subtipo,'ficha'),lugar+': contexto de ejecución no válido.');
+      // Las etiquetas históricas se conservan; las nuevas deben pertenecer a la capacidad.
+      const permitidos=tiposSerieContexto(c);
+      exigir(r.tipo===null||permitidos.includes(r.tipo) , lugar+': tipo de serie incompatible con el contexto.');
+    }
     opcionalTexto(r, 'notas', lugar);
     exigir(r.repsTexto === undefined || textoCopia(r.repsTexto), lugar + ': texto de repeticiones no válido.');
   });
@@ -82,7 +91,7 @@ function validarCopia(datos) {
     const lugar = 'Plan ' + p.id;
     exigir(textoCopia(p.nombre) && p.nombre.trim(), lugar + ': nombre no válido.');
     if (antiguo && !p.tipo) p.tipo = 'Muscular';
-    exigir(datos.formato===9 ? (p.versionPlan===1 && (p.tipo===undefined || TIPOS_PLAN.includes(p.tipo))) : TIPOS_PLAN.includes(p.tipo), lugar + ': tipo de plan no compatible.');
+    exigir(datos.formato>=9 ? (p.versionPlan===1 && (p.tipo===undefined || TIPOS_PLAN.includes(p.tipo))) : TIPOS_PLAN.includes(p.tipo), lugar + ': tipo de plan no compatible.');
     opcionalTexto(p, 'notas', lugar);
     exigir(Array.isArray(p.semanas), lugar + ': semanas no válidas.');
     p.semanas.forEach((s, i) => {
@@ -116,7 +125,7 @@ $('btn-exp-json').onclick = async () => {
   try {
     const { ejercicios: ej, registros: reg, planes: pl } = await BD.leerCopia();
     // Si la migración no pudo completarse, exportar la base heredada con su formato original.
-    const formato=pl.every(p=>p.versionPlan===1)&&ej.every(e=>Object.hasOwn(e,'clasificacionNemea'))?9:ej.every(e=>Object.hasOwn(e,'clasificacionNemea'))?8:7;
+    const formato=pl.every(p=>p.versionPlan===1)&&ej.every(e=>Object.hasOwn(e,'clasificacionNemea'))?10:ej.every(e=>Object.hasOwn(e,'clasificacionNemea'))?8:7;
     const copia = { app: 'APP GYM', formato, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl };
     descargar('nemea-copia-' + fechaHoy() + '.json', JSON.stringify(copia, null, 2), 'application/json');
     if (typeof window.copiaExportada === 'function') window.copiaExportada();
@@ -186,8 +195,8 @@ $('btn-exp-csv-registros').onclick = async () => {
   if (!reg.length) { mensaje('Todavía no hay registros para exportar.', true); return; }
   const nombres = new Map(ej.map(e => [e.id, e.nombre]));
   const vacio = v => (v === null || v === undefined ? '' : v);
-  const filas = [['fecha', 'ejercicio', 'serie', 'peso_kg', 'repeticiones', 'segundos', 'tipo_serie', 'notas', 'repeticiones_texto']];
-  reg.forEach(r => filas.push([r.fecha, nombres.get(r.ejercicioId) || 'Ejercicio borrado', r.serie, vacio(r.peso), vacio(r.reps), vacio(r.segundos), r.tipo, r.notas || '', r.repsTexto || '']));
+  const filas = [['fecha', 'ejercicio', 'serie', 'peso_kg', 'repeticiones', 'segundos', 'tipo_serie', 'notas', 'repeticiones_texto','metros','bloque_ejecucion','tipo_entrenamiento','subtipo_entrenamiento']];
+  reg.forEach(r => filas.push([r.fecha, nombres.get(r.ejercicioId) || 'Ejercicio borrado', r.serie, vacio(r.peso), vacio(r.reps), vacio(r.segundos), r.tipo||'', r.notas || '', r.repsTexto || '', vacio(r.metros), r.clasificacionEjecucion?.bloque||'',r.clasificacionEjecucion?.tipo||'',r.clasificacionEjecucion?.subtipo||'']));
   descargar('nemea-registros-' + fechaHoy() + '.csv', '\ufeff' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
   mensaje('CSV de registros exportado: ' + reg.length + ' series.');
 };
