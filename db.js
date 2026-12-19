@@ -68,6 +68,12 @@ const BD = {
     });
   },
 
+  // Ensayo de la futura estructura: lectura coherente y proyección en memoria.
+  // No se llama al iniciar ni guardar; no cambia ninguna fila de la base real.
+  async leerModelo() {
+    return NEMEA_MODELO.preparar(await this.leerCopia());
+  },
+
   // Restauración atómica: todos los borrados y escrituras pertenecen a UNA transacción.
   // Una petición fallida provoca su aborto automático; no se cancela el evento error.
   async restaurarCopia(copia) {

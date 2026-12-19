@@ -1,6 +1,6 @@
 // Service worker: guarda una versión completa de la app para usarla sin conexión.
-const CACHE='app-gym-v32';
-const ARCHIVOS=['./','index.html','styles.css','app.js','db.js','datos.js','temporizador.js','records.js','recordatorio.js','manifest.webmanifest','icon-192.webp','icon-512.webp','icon-maskable-512.webp','leon.webp'];
+const CACHE='app-gym-v33';
+const ARCHIVOS=['./','index.html','styles.css','app.js','modelo.js','db.js','datos.js','temporizador.js','records.js','recordatorio.js','manifest.webmanifest','icon-192.webp','icon-512.webp','icon-maskable-512.webp','leon.webp'];
 const RECURSOS=new Set(ARCHIVOS.map(a=>new URL(a,self.registration.scope).href));
 // Si falla un recurso, no activar una versión incompleta. Esperar al cierre de las ventanas antiguas.
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ARCHIVOS.map(a=>new Request(a,{cache:'reload'}))))));
