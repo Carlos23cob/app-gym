@@ -1,4 +1,4 @@
-// NEMEA v1.16 - Exportar e importar datos
+// NEMEA v1.18 - Exportar e importar datos
 const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 function fechaHoy() { return new Date().toLocaleDateString('sv-SE'); }
 function mensaje(texto, error) {
@@ -27,7 +27,7 @@ const textoCopia = v => typeof v === 'string';
 function validarCopia(datos) {
   function exigir(condicion, detalle) { if (!condicion) throw new Error(detalle); }
   exigir(objetoCopia(datos) && datos.app === 'APP GYM', 'El archivo no pertenece a NEMEA / APP GYM.');
-  exigir(Number.isInteger(datos.formato) && datos.formato >= 1 && datos.formato <= 7,
+  exigir(Number.isInteger(datos.formato) && datos.formato >= 1 && datos.formato <= 8,
     'Formato de copia desconocido o no compatible con esta versión.');
   const antiguo = datos.formato < 7;
   const avisos = [];
@@ -54,7 +54,9 @@ function validarCopia(datos) {
     const lugar = 'Ejercicio ' + e.id;
     exigir(textoCopia(e.nombre) && e.nombre.trim(), lugar + ': nombre vacío o no válido.');
     if (antiguo && !e.familia) e.familia = 'Muscular';
-    exigir(FAMILIAS.includes(e.familia), lugar + ': familia no compatible.');
+    exigir(textoCopia(e.familia), lugar + ': familia no válida.');
+    if(datos.formato===8) exigir(Object.hasOwn(e,'clasificacionNemea'), lugar + ': falta clasificación del modelo 1.');
+    if(Object.hasOwn(e,'clasificacionNemea')) NEMEA_MODELO.clasificarFicha(e);
     ['grupo', 'carga', 'notas'].forEach(k => opcionalTexto(e, k, lugar));
   });
   datos.registros.forEach(r => {
@@ -104,13 +106,17 @@ function validarCopia(datos) {
     });
   });
   if (antiguo) avisos.push('Copia de formato anterior: se completarán los campos antiguos ausentes compatibles.');
-  return { copia: { ejercicios: datos.ejercicios, registros: datos.registros, planes: datos.planes }, avisos };
+  const migrada=NEMEA_MODELO.migrarCatalogo({ ejercicios:datos.ejercicios,registros:datos.registros,planes:datos.planes });
+  if(migrada.cambio.length) avisos.push('Se adaptarán '+migrada.cambio.length+' fichas a la clasificación nueva, sin cambiar sus históricos.');
+  return { copia:migrada.copia, avisos };
 }
 
 $('btn-exp-json').onclick = async () => {
   try {
     const { ejercicios: ej, registros: reg, planes: pl } = await BD.leerCopia();
-    const copia = { app: 'APP GYM', formato: 7, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl };
+    // Si la migración no pudo completarse, exportar la base heredada con su formato original.
+    const formato=ej.every(e=>Object.hasOwn(e,'clasificacionNemea'))?8:7;
+    const copia = { app: 'APP GYM', formato, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl };
     descargar('nemea-copia-' + fechaHoy() + '.json', JSON.stringify(copia, null, 2), 'application/json');
     if (typeof window.copiaExportada === 'function') window.copiaExportada();
     mensaje('Copia exportada: ' + ej.length + ' ejercicios, ' + reg.length + ' series y ' + pl.length + ' entrenamientos.\nBusca el archivo en Descargas.');
@@ -164,8 +170,11 @@ function celdaCSV(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""
 
 $('btn-exp-csv').onclick = async () => {
   const lista = (await BD.todos()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  const filas = [['nombre', 'familia', 'grupo', 'carga', 'notas']];
-  lista.forEach(e => filas.push([e.nombre, familiaDe(e), e.grupo, e.carga || '', e.notas || '']));
+  const filas = [['nombre','familia','grupo','carga','notas','bloque','tipo','subtipo','pendiente','motivo','origen_catalogo']];
+  lista.forEach(e => {
+    const c=clasificacionDe(e);
+    filas.push([e.nombre,e.familia,e.grupo,e.carga||'',e.notas||'',c.bloque||'',c.tipo||'',c.subtipo||'',c.pendiente?'1':'0',c.motivo||'',e.origenCatalogo||'']);
+  });
   descargar('nemea-ejercicios-' + fechaHoy() + '.csv', '\ufeff' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
   mensaje('CSV de ejercicios exportado: ' + lista.length + ' ejercicios.');
 };
@@ -213,30 +222,48 @@ $('archivo-csv').onchange = async ev => {
     if (filas.length < 2) throw new Error('vacío');
     const cab = filas[0].map(norm);
     const col = (...n) => cab.findIndex(c => n.includes(c));
-    const iN = col('nombre'), iF = col('familia'), iG = col('grupo', 'grupo muscular', 'zona'), iC = col('carga', 'tipo de carga'), iT = col('notas');
-    if (iN < 0 || iG < 0) throw new Error('columnas');
-    const familias = new Map(FAMILIAS.map(f => [norm(f), f]));
-    const cargas = new Map(CARGAS.map(c => [norm(c), c]));
-    const existentes = new Set(ejercicios.map(e => norm(e.nombre)));
-    const nuevos = []; let repetidos = 0, invalidos = 0;
-    filas.slice(1).forEach(f => {
-      const nombre = (f[iN] || '').trim();
-      const familia = iF >= 0 && (f[iF] || '').trim() ? familias.get(norm(f[iF])) : 'Muscular';
-      if (!nombre || !familia) { invalidos++; return; }
-      const grupo = ZONAS[familia].find(z => norm(z) === norm(f[iG]));
-      const carga = familia === 'Muscular' ? cargas.get(norm(iC >= 0 ? f[iC] : '')) : '';
-      if (!grupo || (familia === 'Muscular' && !carga)) { invalidos++; return; }
-      if (existentes.has(norm(nombre))) { repetidos++; return; }
+    const iN=col('nombre'),iF=col('familia'),iG=col('grupo','grupo muscular','zona'),iC=col('carga','tipo de carga'),iT=col('notas');
+    const iB=col('bloque','capacidad'),iTipo=col('tipo'),iSub=col('subtipo','sub-tipo'),iP=col('pendiente'),iM=col('motivo'),iO=col('origen_catalogo');
+    if(iN<0||iG<0)throw new Error('columnas');
+    const familias=new Map(FAMILIAS.map(f=>[norm(f),f]));
+    const bloques=new Map(BLOQUES_EJ.map(b=>[norm(b),b]));
+    const cargas=new Map(NEMEA_MODELO.cargas.map(c=>[norm(c),c]));
+    const grupos=new Map(TODAS_LAS_ZONAS.map(g=>[norm(g),g]));
+    const existentes=new Set((await BD.todos()).map(e=>norm(e.nombre)));
+    const nuevos=[];let repetidos=0,invalidos=0;
+    for(const f of filas.slice(1)){
+      const val=i=>i<0?'':(f[i]||'').trim();
+      const nombre=val(iN),grupo=grupos.get(norm(val(iG)))||'',carga=cargas.get(norm(val(iC)))||'';
+      if(!nombre||(val(iG)&&!grupo)||(val(iC)&&!carga)){invalidos++;continue;}
+      if(existentes.has(norm(nombre))){repetidos++;continue;}
+      let familia=familias.get(norm(val(iF)))||'Muscular',c;
+      try{
+        if(iB>=0){
+          const bloque=bloques.get(norm(val(iB)))||null;
+          const tipo=tiposFijos(bloque).find(t=>norm(t)===norm(val(iTipo)))||null;
+          const subtipo=subtiposFijos(bloque,tipo).find(t=>norm(t)===norm(val(iSub)))||null;
+          if((val(iB)&&!bloque)||(val(iTipo)&&!tipo)||(val(iSub)&&!subtipo))throw new Error('clasificación');
+          if(!val(iF))familia=NEMEA_MODELO.familiaCompatible(bloque,tipo);
+          else familia=familias.get(norm(val(iF)))||val(iF);
+          c={version:1,bloque,tipo,subtipo,pendiente:val(iP)==='1',motivo:val(iM)||null};
+          NEMEA_MODELO.clasificarFicha({familia,clasificacionNemea:c});
+        }else{
+          if(val(iF)&&!familias.has(norm(val(iF))))throw new Error('familia');
+          c=NEMEA_MODELO.clasificarFicha({familia});
+        }
+      }catch(_){invalidos++;continue;}
       existentes.add(norm(nombre));
-      nuevos.push({ nombre, familia, grupo, carga, notas: iT >= 0 ? (f[iT] || '').trim() : '' });
-    });
+      const datos={nombre,familia,grupo,carga,notas:val(iT),clasificacionNemea:c};
+      if(val(iO)==='v1.18'||(iB>=0&&!c.pendiente&&['Coordinación y agilidad','Velocidad y potencia'].includes(c.bloque)))datos.origenCatalogo='v1.18';
+      nuevos.push(datos);
+    }
     const ok = confirm('Se van a AÑADIR ' + nuevos.length + ' ejercicios nuevos (no se borra nada).\nRepetidos que se saltan: ' + repetidos + '.\nFilas no válidas: ' + invalidos + '.\n\n¿Continuar?');
     if (!ok) { mensaje('Importación cancelada. No se ha cambiado nada.'); return; }
     await BD.anadirVarios(nuevos);
     await cargar();
     mensaje('CSV importado.\nAñadidos: ' + nuevos.length + '\nRepetidos (saltados): ' + repetidos + '\nNo válidos: ' + invalidos);
   } catch (e) {
-    mensaje('El CSV no es válido. Debe tener las columnas: nombre, familia, grupo, carga, notas (familia y carga son opcionales en los ejercicios musculares antiguos). No se ha cambiado nada.', true);
+    mensaje('El CSV no es válido. Usa nombre, grupo, carga, notas y, para el catálogo nuevo, bloque, tipo y subtipo. Se admite también la columna familia antigua. No se ha cambiado nada.', true);
   }
 };
 
@@ -249,25 +276,23 @@ $('btn-exp-pdf').onclick = async () => {
   const h1 = document.createElement('h1'); h1.textContent = 'NEMEA - Ejercicios';
   const f = document.createElement('div'); f.className = 'fecha'; f.textContent = 'Fecha: ' + fechaHoy() + ' · Total: ' + lista.length;
   zona.append(h1, f);
-  FAMILIAS.forEach(familia => {
-    const deFamilia = lista.filter(e => familiaDe(e) === familia);
-    if (!deFamilia.length) return;
-    const hf = document.createElement('h2'); hf.textContent = familia;
-    zona.appendChild(hf);
-    ZONAS[familia].forEach(g => {
-      const deGrupo = deFamilia.filter(e => e.grupo === g);
-      if (!deGrupo.length) return;
-      const h3 = document.createElement('h3'); h3.textContent = g;
-      const tabla = document.createElement('table');
-      const cab = tabla.insertRow();
-      ['Ejercicio', 'Carga', 'Notas'].forEach(t => { const th = document.createElement('th'); th.textContent = t; cab.appendChild(th); });
-      deGrupo.forEach(e => {
-        const r = tabla.insertRow();
-        [e.nombre, e.carga || '-', e.notas || ''].forEach(t => { r.insertCell().textContent = t; });
+  [...BLOQUES_EJ,SIN_CLASIFICAR].forEach(bloque=>{
+    const del=lista.filter(e=>(clasificacionDe(e).bloque||SIN_CLASIFICAR)===bloque);
+    if(!del.length)return;
+    const hf=document.createElement('h2');hf.textContent=bloque;zona.appendChild(hf);
+    const grupos=[...new Set(del.map(e=>e.grupo||''))];
+    grupos.forEach(g=>{
+      const h3=document.createElement('h3');h3.textContent=g||'Sin grupo o zona';
+      const tabla=document.createElement('table'),cab=tabla.insertRow();
+      ['Ejercicio','Tipo / subtipo','Carga','Notas'].forEach(t=>{const th=document.createElement('th');th.textContent=t;cab.appendChild(th);});
+      del.filter(e=>(e.grupo||'')===g).forEach(e=>{
+        const c=clasificacionDe(e),r=tabla.insertRow();
+        [e.nombre,[c.tipo,c.subtipo,c.pendiente?'Pendiente de clasificar':null].filter(Boolean).join(' · ')||'—',e.carga||'-',e.notas||''].forEach(t=>{r.insertCell().textContent=t;});
       });
-      zona.append(h3, tabla);
+      zona.append(h3,tabla);
     });
   });
+  const disciplinas=document.createElement('p');disciplinas.textContent='Resistencia: Carrera, Piscina y Bici (disciplinas fijas; registro desde v1.21).';zona.appendChild(disciplinas);
   mensaje('Se abrirá la ventana de imprimir. Elige "Guardar como PDF" como destino.');
   setTimeout(() => window.print(), 300);
 };

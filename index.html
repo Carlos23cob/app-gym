@@ -35,9 +35,13 @@
     <button id="btn-nuevo" class="boton principal">+ Nuevo ejercicio</button>
     <div class="filtros">
       <input id="buscador" type="search" placeholder="Buscar ejercicio...">
-      <select id="filtro-familia"><option value="">Todas las familias</option></select>
-      <select id="filtro-grupo"><option value="">Todos los grupos y zonas</option></select>
+      <select id="filtro-familia" aria-label="Capacidad"><option value="">Todas las capacidades</option></select>
+      <select id="filtro-tipo" aria-label="Tipo" hidden></select>
+      <select id="filtro-subtipo" aria-label="Subtipo" hidden></select>
+      <select id="filtro-grupo" aria-label="Grupo o zona"><option value="">Todos los grupos y zonas</option></select>
+      <select id="filtro-carga" aria-label="Tipo de carga"><option value="">Todas las cargas</option></select>
     </div>
+    <p id="aviso-migracion" class="mensaje error" hidden>No se pudo completar la clasificación automática. Tus datos no se han borrado. Conserva una copia JSON y solicita revisión.</p>
     <div id="lista-ejercicios"></div>
   </section>
 
@@ -67,7 +71,7 @@
   </section>
 
   <p class="version" id="estado-red"></p>
-  <p class="version">NEMEA v1.17 · Base de clasificación</p>
+  <p class="version">NEMEA v1.18 · Catálogo de ejercicios</p>
 </main>
 
 <nav class="navegacion">
@@ -84,11 +88,19 @@
     <label>Nombre
       <input id="f-nombre" type="text" required maxlength="80" placeholder="Ej: Press banca">
     </label>
-    <label>Familia del ejercicio
-      <select id="f-familia" required></select>
+    <label>Capacidad física
+      <select id="f-familia"></select>
     </label>
-    <label><span id="etiqueta-grupo">Grupo muscular</span>
-      <select id="f-grupo" required></select>
+    <label id="f-tipo-label" hidden>Tipo
+      <select id="f-tipo"></select>
+    </label>
+    <label id="f-subtipo-label" hidden>Subtipo
+      <select id="f-subtipo"></select>
+    </label>
+    <p id="f-pendiente" class="suave" hidden></p>
+    <label id="f-confirmar-label" hidden><input type="checkbox" id="f-confirmar"> Confirmar clasificación como Fuerza</label>
+    <label><span id="etiqueta-grupo">Grupo muscular o zona</span>
+      <select id="f-grupo"></select>
     </label>
     <label id="f-carga-label">Tipo de carga
       <select id="f-carga"></select>
@@ -175,7 +187,8 @@
     <h3 id="titulo-ejercicio">Ejercicio</h3>
     <p id="info-ejercicio" class="suave"></p>
     <div id="ultimo-registro" class="tarjeta-interna"></div>
-    <h4>Añadir serie</h4>
+    <h4 id="titulo-registro">Añadir serie</h4>
+    <p id="registro-pendiente" class="suave" hidden>El registro específico de esta capacidad estará disponible en v1.20.</p>
     <form id="formulario-registro">
       <label>Fecha
         <input id="r-fecha" type="date" required>

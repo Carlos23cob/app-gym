@@ -78,10 +78,17 @@ const NEMEA_MODELO = (() => {
     exigir(objeto(e), 'Ficha de ejercicio no válida.');
     if (propio(e, 'clasificacionNemea')) {
       const c = e.clasificacionNemea;
-      exigir(objeto(c) && c.version === VERSION &&
-        validarClasificacion(c.bloque, c.tipo, c.subtipo, 'ficha') &&
-        propio(c,'tipo') && propio(c,'subtipo'), 'Clasificación nueva incompatible o incompleta.');
-      return {version:VERSION,bloque:c.bloque,tipo:c.tipo,subtipo:c.subtipo,pendiente:false,motivo:null};
+      exigir(objeto(c) && c.version === VERSION && propio(c,'tipo') && propio(c,'subtipo'),
+        'Clasificación nueva incompatible o incompleta.');
+      const completa = validarClasificacion(c.bloque,c.tipo,c.subtipo,'ficha');
+      const pendienteAdmitida = c.pendiente === true && typeof c.motivo === 'string' && (
+        (e.familia === 'Movilidad' && c.bloque === M && c.tipo === 'Movilidad' && c.subtipo === null) ||
+        (e.familia === 'Muscular' && c.bloque === F && c.tipo === null && c.subtipo === null) ||
+        (!['Muscular','Movilidad','Flexibilidad'].includes(e.familia) && c.bloque === null && c.tipo === null && c.subtipo === null)
+      );
+      exigir((completa && (c.pendiente === undefined || c.pendiente === false)) || pendienteAdmitida,
+        'Clasificación nueva incompatible o incompleta.');
+      return {version:VERSION,bloque:c.bloque,tipo:c.tipo,subtipo:c.subtipo,pendiente:pendienteAdmitida,motivo:pendienteAdmitida?c.motivo:null};
     }
     const base = {version:VERSION,bloque:null,tipo:null,subtipo:null,pendiente:false,motivo:null};
     if (e.familia === 'Muscular') return {...base,bloque:F,pendiente:evidenciaPotPlio,
@@ -112,7 +119,7 @@ const NEMEA_MODELO = (() => {
     }
     const origen = structuredClone(entrada);
     if (propio(origen,'app') || propio(origen,'formato')) {
-      exigir(origen.app === 'APP GYM' && Number.isInteger(origen.formato) && origen.formato >= 1 && origen.formato <= 7,
+      exigir(origen.app === 'APP GYM' && Number.isInteger(origen.formato) && origen.formato >= 1 && origen.formato <= 8,
         'Formato de origen no compatible con este ensayo.');
     }
     for (const nombre of ['ejercicios','registros','planes']) {
@@ -171,5 +178,22 @@ const NEMEA_MODELO = (() => {
     }))}));
     return {clase:'ensayo-nemea',versionModelo:VERSION,origen,vista:{catalogo,planes}};
   }
-  return Object.freeze({VERSION,clasificaciones,gruposZonas,cargas,validarClasificacion,validarDisciplina,clasificarFicha,preparar});
+  // Conversión aditiva y repetible: no modifica los valores anteriores.
+  function migrarCatalogo(entrada) {
+    const ensayo = preparar(entrada);
+    const cambio = [];
+    ensayo.origen.ejercicios.forEach((e,i) => {
+      if (!propio(e,'clasificacionNemea')) {
+        e.clasificacionNemea = ensayo.vista.catalogo[i].clasificacion;
+        cambio.push(e.id);
+      }
+    });
+    preparar(ensayo.origen); // validar también el resultado antes de escribir.
+    return {copia:ensayo.origen,cambio};
+  }
+  function familiaCompatible(bloque,tipo) {
+    if (bloque === M) return tipo === 'Flexibilidad' ? 'Flexibilidad' : 'Movilidad';
+    return 'Muscular';
+  }
+  return Object.freeze({VERSION,migrarCatalogo,familiaCompatible,clasificaciones,gruposZonas,cargas,validarClasificacion,validarDisciplina,clasificarFicha,preparar});
 })();

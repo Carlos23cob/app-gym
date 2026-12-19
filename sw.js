@@ -1,5 +1,5 @@
 // Service worker: guarda una versión completa de la app para usarla sin conexión.
-const CACHE='app-gym-v33';
+const CACHE='app-gym-v34';
 const ARCHIVOS=['./','index.html','styles.css','app.js','modelo.js','db.js','datos.js','temporizador.js','records.js','recordatorio.js','manifest.webmanifest','icon-192.webp','icon-512.webp','icon-maskable-512.webp','leon.webp'];
 const RECURSOS=new Set(ARCHIVOS.map(a=>new URL(a,self.registration.scope).href));
 // Si falla un recurso, no activar una versión incompleta. Esperar al cierre de las ventanas antiguas.

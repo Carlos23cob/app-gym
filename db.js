@@ -74,6 +74,34 @@ const BD = {
     return NEMEA_MODELO.preparar(await this.leerCopia());
   },
 
+  // Migración aditiva en una sola transacción: leer los tres almacenes y
+  // escribir únicamente las fichas aún no migradas. Ante un fallo, abortar.
+  async migrarCatalogo() {
+    const bd = await this.abrir();
+    return new Promise((ok,fallo) => {
+      let t, error, resultado;
+      try {
+        t = bd.transaction(['ejercicios','registros','planes'],'readwrite');
+        t.onabort = () => { bd.close(); fallo(error || t.error || new Error('Migración cancelada')); };
+        t.oncomplete = () => { bd.close(); ok(resultado); };
+        const nombres = ['ejercicios','registros','planes'];
+        const datos = {}; let faltan = nombres.length;
+        nombres.forEach(n => {
+          const r = t.objectStore(n).getAll();
+          r.onsuccess = () => {
+            datos[n] = r.result;
+            if (--faltan !== 0) return;
+            try {
+              resultado = NEMEA_MODELO.migrarCatalogo(datos);
+              const ids = new Set(resultado.cambio);
+              resultado.copia.ejercicios.filter(e=>ids.has(e.id)).forEach(e=>t.objectStore('ejercicios').put(e));
+            } catch (e) { error=e; t.abort(); }
+          };
+        });
+      } catch (e) { error=e; if(t){try{t.abort();}catch(_){bd.close();fallo(e);}}else{bd.close();fallo(e);} }
+    });
+  },
+
   // Restauración atómica: todos los borrados y escrituras pertenecen a UNA transacción.
   // Una petición fallida provoca su aborto automático; no se cancela el evento error.
   async restaurarCopia(copia) {

@@ -81,7 +81,7 @@ function textoRecordSuperado(antes, despues, grupo) {
 
   GRUPOS_RECORD.forEach(g => selTipo.add(new Option(g, g)));
   selGrupo.add(new Option('Todos los grupos', ''));
-  GRUPOS.forEach(g => selGrupo.add(new Option(g, g)));
+  TODAS_LAS_ZONAS.forEach(g => selGrupo.add(new Option(g, g)));
 
   function pintarRecords() {
     const tipo = selTipo.value, grupo = selGrupo.value;
@@ -99,7 +99,7 @@ function textoRecordSuperado(antes, despues, grupo) {
         '. Aparecen cuando guardas series con peso de ese tipo.'));
       return;
     }
-    filas.sort((a, b) => GRUPOS.indexOf(a.ej.grupo) - GRUPOS.indexOf(b.ej.grupo) || a.ej.nombre.localeCompare(b.ej.nombre, 'es'));
+    filas.sort((a, b) => TODAS_LAS_ZONAS.indexOf(a.ej.grupo) - TODAS_LAS_ZONAS.indexOf(b.ej.grupo) || a.ej.nombre.localeCompare(b.ej.nombre, 'es'));
     let grupoActual = null;
     filas.forEach(({ ej, rec }) => {
       if (ej.grupo !== grupoActual) {
