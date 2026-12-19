@@ -107,3 +107,9 @@ textarea.nota-plan{min-height:60px;margin-bottom:10px;font-size:.95rem}
 /* Los selectores de tipo/subtipo se muestran solo cuando corresponden. */
 [hidden]{display:none!important}
 #f-confirmar{width:auto;min-height:0;margin-right:6px;vertical-align:middle;accent-color:var(--acento)}
+
+/* v1.19: bloques del día, con cabecera plegable y acento por capacidad. */
+.bloque-dia > summary{cursor:pointer;padding:8px 0;margin-bottom:8px;line-height:1.45}
+.bloque-dia > summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.bloque-dia > label{margin-top:12px}
+.bloque-dia > .tarjeta-interna{margin-top:12px}

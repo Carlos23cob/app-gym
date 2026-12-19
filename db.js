@@ -92,9 +92,11 @@ const BD = {
             datos[n] = r.result;
             if (--faltan !== 0) return;
             try {
-              resultado = NEMEA_MODELO.migrarCatalogo(datos);
+              resultado = NEMEA_MODELO.migrarPlanes(datos);
               const ids = new Set(resultado.cambio);
               resultado.copia.ejercicios.filter(e=>ids.has(e.id)).forEach(e=>t.objectStore('ejercicios').put(e));
+              const planesIds = new Set(resultado.cambioPlanes);
+              resultado.copia.planes.filter(p=>planesIds.has(p.id)).forEach(p=>t.objectStore('planes').put(p));
             } catch (e) { error=e; t.abort(); }
           };
         });
@@ -166,6 +168,7 @@ const BD = {
         (plan.semanas || []).forEach(sem => (sem.dias || []).forEach(dia => {
           dia.ejercicios = (dia.ejercicios || []).filter(id => id !== ejercicioId);
           if (dia.categorias) delete dia.categorias[ejercicioId];
+          if(dia.bloques) dia.bloques.forEach(b=>{b.apariciones=b.apariciones.filter(a=>a.ejercicioId!==ejercicioId);});
         }));
         cursor.update(plan);
         cursor.continue();

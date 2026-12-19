@@ -1,5 +1,5 @@
-// NEMEA v1.18.1 — Catálogo y corrección de actualización
-window.NEMEA_BUILD='1.18.1';
+// NEMEA v1.19 — Planes y bloques
+window.NEMEA_BUILD='1.19';
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
@@ -82,14 +82,16 @@ rellenar($('filtro-grupo'), TODAS_LAS_ZONAS, 'Todos los grupos y zonas');
 rellenar($('filtro-carga'), [...NEMEA_MODELO.cargas,'Sin carga'], 'Todas las cargas');
 rellenar($('f-familia'), CAPACIDADES);
 rellenar($('f-carga'), NEMEA_MODELO.cargas, 'Sin carga');
-rellenar($('p-tipo'), TIPOS_PLAN);
+rellenar($('p-tipo'), CAPACIDADES);
+rellenar($('select-bloque-dia'), CAPACIDADES);
 rellenarNumeros($('p-semanas'), MAX_SEMANAS);
 
 function quitaTildes(t) { return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
 function fechaBonita(f) { const p = f.split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : f; }
 function ejercicioPorId(id) { return ejercicios.find(e => e.id === id); }
 function familiaDe(e) { return FAMILIAS.includes(e && e.familia) ? e.familia : 'Muscular'; }
-function tipoPlanDe(p) { return TIPOS_PLAN.includes(p && p.tipo) ? p.tipo : 'Muscular'; }
+function tipoPlanDe(p) { return [...new Set(p.semanas.flatMap(s=>s.dias.flatMap(d=>(d.bloques||[]).map(b=>b.bloque||SIN_CLASIFICAR))))].join(' · ') || 'Sin bloques'; }
+function aparicionesDia(d) { return (d.bloques||[]).flatMap(b=>b.apariciones.map(a=>({b,a}))); }
 function clasificacionDe(e) {
   try { return NEMEA_MODELO.clasificarFicha(e); }
   catch (_) { return {bloque:null,tipo:null,subtipo:null,pendiente:true,motivo:'Clasificación no válida: revisar ficha'}; }
@@ -122,19 +124,17 @@ function etiquetas(lista) {
 }
 // Nombres de los ejercicios de un día, con su categoría si la tienen
 function nombresDia(dia) {
-  return dia.ejercicios.map(id => {
-    const ej = ejercicioPorId(id);
-    if (!ej) return 'Ejercicio borrado';
-    const cat = familiaDe(ej) === 'Muscular' ? categoriaDe(dia, id) : '';
-    return ej.nombre + (cat ? ' (' + cat + ')' : '');
+  return aparicionesDia(dia).map(({b,a})=>{
+    const ej=ejercicioPorId(a.ejercicioId);
+    return (ej?ej.nombre:a.disciplina||'Ejercicio borrado') + (a.tipoObjetivo?' ('+(a.subtipoObjetivo||a.tipoObjetivo)+')':'');
   });
 }
 function totalDias(plan) { return plan.semanas.reduce((t, s) => t + s.dias.length, 0); }
 
 async function cargar(propagarError = false) {
   try {
-    try { await BD.migrarCatalogo(); $('aviso-migracion').hidden=true; }
-    catch (e) { console.warn('Migración no aplicada:',e); $('aviso-migracion').hidden=false; }
+    try { await BD.migrarCatalogo(); $('aviso-migracion').hidden=true; $('btn-nuevo-plan').disabled=false; }
+    catch (e) { console.warn('Migración no aplicada:',e); $('aviso-migracion').hidden=false; $('btn-nuevo-plan').disabled=true; }
     ejercicios = await BD.todos();
     registros = await BD.todosRegistros();
     planes = await BD.todosPlanes();
@@ -142,13 +142,7 @@ async function cargar(propagarError = false) {
       registros.forEach(r => { r.tipo = tipoActual(r.tipo); });
       await BD.reemplazarTodosRegistros(registros);
     }
-    if (planes.some(p => !TIPOS_PLAN.includes(p.tipo))) {
-      planes.forEach(p => {
-        if (!TIPOS_PLAN.includes(p.tipo)) p.tipo = 'Muscular';
-        p.semanas.forEach(s => { if (typeof s.notas !== 'string') s.notas = ''; s.dias.forEach(d => { if (typeof d.notas !== 'string') d.notas = ''; }); });
-      });
-      await BD.reemplazarTodosPlanes(planes);
-    }
+
   } catch (err) {
     if (propagarError) throw err;
     alert('No se pudo abrir la base de datos de este navegador.');
@@ -329,7 +323,7 @@ function abrirFormularioPlan(plan) {
   planEditando = plan || null;
   $('titulo-plan-form').textContent = plan ? 'Editar plan, semanas y días' : 'Nuevo entrenamiento';
   $('p-nombre').value = plan ? plan.nombre : '';
-  $('p-tipo').value = plan ? tipoPlanDe(plan) : TIPOS_PLAN[0];
+  $('p-tipo').value = CAPACIDADES[0];
   $('p-notas').value = plan ? (plan.notas || '') : '';
   diasForm = plan ? plan.semanas.map(s => s.dias.length) : [3, 3];
   $('p-semanas').value = String(plan ? plan.semanas.length : 2);
@@ -353,16 +347,16 @@ $('formulario-plan').addEventListener('submit', async ev => {
     const viejos = antiguas[i] ? antiguas[i].dias : [];
     const dias = [];
     for (let j = 0; j < diasForm[i]; j++) {
-      dias.push(viejos[j] || { tipo: TIPOS_DIA[0], notas: '', ejercicios: [], categorias: {} });
+      dias.push(viejos[j] || { tipo: TIPOS_DIA[0], notas: '', ejercicios: [], categorias: {}, bloques:[NEMEA_MODELO.bloqueNuevo($('p-tipo').value)] });
     }
     viejos.slice(diasForm[i]).forEach(d => { diasQuitados++; ejerciciosQuitados += d.ejercicios.length; });
-    semanas.push({ notas: antiguas[i] && antiguas[i].notas ? antiguas[i].notas : '', dias });
+    semanas.push({ ...antiguas[i], notas: antiguas[i]?.notas || '', dias });
   }
   antiguas.slice(nSemanas).forEach(s => s.dias.forEach(d => { diasQuitados++; ejerciciosQuitados += d.ejercicios.length; }));
 
   if (diasQuitados > 0 && !confirm('Se quitarán ' + diasQuitados + ' día(s) y ' + ejerciciosQuitados + ' ejercicio(s) asignados a ellos del plan.\n\nTus ejercicios y registros no se borran.\n\n¿Continuar?')) return;
 
-  const plan = { nombre, tipo: $('p-tipo').value, notas: $('p-notas').value.trim(), semanas };
+  const plan = { ...planEditando, nombre, versionPlan:1, notas: $('p-notas').value.trim(), semanas };
   if (planEditando) plan.id = planEditando.id;
   try { await BD.guardarPlan(plan); } catch (err) { alert('No se pudo guardar el entrenamiento.'); return; }
   $('modal-plan-form').classList.add('oculto');
@@ -380,15 +374,15 @@ function calcularEstadisticasPlan(plan) {
   const conteo = {};
   CATEGORIAS.forEach(c => { conteo[c] = 0; });
   let sinCategoria = 0, movilidad = 0, flexibilidad = 0;
-  plan.semanas.forEach(sem => sem.dias.forEach(dia => dia.ejercicios.forEach(id => {
-    const ej = ejercicioPorId(id);
+  plan.semanas.forEach(sem => sem.dias.forEach(dia => aparicionesDia(dia).forEach(({b,a}) => {
+    const ej = ejercicioPorId(a.ejercicioId);
     if (!ej) return;
     const fam = familiaDe(ej);
     if (fam === 'Movilidad') movilidad++;
     else if (fam === 'Flexibilidad') flexibilidad++;
     else {
-      const cat = categoriaDe(dia, id);
-      if (cat) conteo[cat]++; else sinCategoria++;
+      const cat = NEMEA_MODELO.categoriaActual(a);
+      if (b.bloque==='Fuerza') {if (CATEGORIAS.includes(cat)) conteo[cat]++; else sinCategoria++;}
     }
   })));
   const total = CATEGORIAS.reduce((t, c) => t + conteo[c], 0);
@@ -441,10 +435,10 @@ function pintarEstadisticas() {
   if (!planAbierto) return;
   const est = calcularEstadisticasPlan(planAbierto);
   zona.appendChild(crear('p', 'ultimo-titulo', 'Estadísticas del plan'));
-  zona.appendChild(crear('p', 'ej-notas', 'Ejercicios musculares por categoría, sumando todos los días del plan.'));
+  zona.appendChild(crear('p', 'ej-notas', 'Radar heredado de fuerza por categoría, sumando todos los días del plan.'));
   zona.appendChild(dibujarRadar(est));
   if (est.total === 0) {
-    zona.appendChild(crear('p', 'suave', 'Elige la categoría de cada ejercicio muscular dentro de sus días para ver el radar.'));
+    zona.appendChild(crear('p', 'suave', 'Elige el objetivo de los ejercicios de fuerza dentro de sus bloques para ver el radar.'));
   }
   CATEGORIAS.forEach(c => {
     const pct = est.total ? Math.round(est.conteo[c] * 100 / est.total) : 0;
@@ -458,6 +452,7 @@ function pintarEstadisticas() {
 
 // ---------- Ver un plan ----------
 function abrirPlan(p) {
+  if(p.versionPlan!==1){alert('No se pudo adaptar este plan. Exporta una copia JSON antes de continuar.');return;}
   planAbierto = p;
   pintarPlan();
   $('modal-plan').classList.remove('oculto');
@@ -492,7 +487,8 @@ function pintarPlan() {
       sel.onchange = async () => { planAbierto.semanas[s].dias[d].tipo = sel.value; await guardarPlanActual(false); };
       t.appendChild(sel);
       if (dia.notas) t.appendChild(crear('p', 'nota-dia', 'Nota: ' + dia.notas));
-      t.appendChild(crear('p', 'ej-notas', dia.ejercicios.length
+      t.appendChild(etiquetas((dia.bloques||[]).map(b=>[b.bloque||SIN_CLASIFICAR,true])));
+      t.appendChild(crear('p', 'ej-notas', aparicionesDia(dia).length
         ? nombresDia(dia).join(' · ')
         : 'Sin ejercicios todavía.'));
       const ac = crear('div', 'acciones');
@@ -507,7 +503,6 @@ function pintarPlan() {
 async function guardarPlanActual(repintar) {
   await BD.guardarPlan(planAbierto);
   planes = await BD.todosPlanes();
-  planAbierto = planes.find(p => p.id === planAbierto.id);
   pintarPlanes();
   if (repintar) pintarPlan();
 }
@@ -549,7 +544,6 @@ function abrirDia(s, d) {
   $('titulo-dia').textContent = etiquetaDia();
   $('info-dia').textContent = planAbierto.nombre + ' · ' + diaActual().tipo;
   $('dia-notas').value = diaActual().notas || '';
-  rellenarSelectEjercicios();
   pintarEjerciciosDia();
   $('modal-dia').classList.remove('oculto');
 }
@@ -559,22 +553,6 @@ $('dia-notas').addEventListener('change', async () => {
   diaActual().notas = $('dia-notas').value.trim();
   await guardarPlanActual(false);
 });
-
-function rellenarSelectEjercicios() {
-  const select = $('select-ejercicio-dia');
-  select.textContent = '';
-  const usados = diaActual().ejercicios;
-  const disponibles = ejercicios.filter(e => !usados.includes(e.id)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  if (!disponibles.length) {
-    select.add(new Option(ejercicios.length ? 'Ya has añadido todos los ejercicios' : 'Primero crea ejercicios en la pestaña Ejercicios', ''));
-    select.disabled = true;
-    $('btn-anadir-ejercicio').disabled = true;
-    return;
-  }
-  select.disabled = false;
-  $('btn-anadir-ejercicio').disabled = false;
-  disponibles.forEach(e => select.add(new Option(e.nombre + ' (' + (clasificacionDe(e).bloque || SIN_CLASIFICAR) + ')', e.id)));
-}
 
 function esfuerzoTexto(r) {
   const hayPeso = !(r.peso === null || r.peso === undefined || r.peso === '');
@@ -594,35 +572,46 @@ function resumenUltimo(id) {
 }
 
 function pintarEjerciciosDia() {
-  const zona = $('lista-ejercicios-dia');
-  zona.textContent = '';
-  const dia = diaActual();
-  const lista = dia.ejercicios;
-  if (!lista.length) {
-    zona.appendChild(crear('p', 'suave', 'Todavía no has añadido ejercicios a este día.'));
-    return;
-  }
-  lista.forEach((id, pos) => {
-    const ej = ejercicioPorId(id);
-    const fila = crear('div', 'tarjeta-interna');
-    fila.appendChild(crear('p', 'ultimo-titulo', (pos + 1) + '. ' + (ej ? ej.nombre : 'Ejercicio borrado')));
-    if (ej) {
-      fila.appendChild(crear('p', 'ej-notas', descripcionEj(ej)));
-      if (familiaDe(ej) === 'Muscular' && (!registroNuevoPendiente(ej) || categoriaDe(dia,id))) {
-        // Categoría con la que se hace este ejercicio en este día (alimenta el radar del plan)
-        const etiqueta = crear('label', 'categoria-dia', 'Categoría en este día');
-        const sel = document.createElement('select');
-        rellenar(sel, CATEGORIAS, 'Sin categoría');
-        sel.value = categoriaDe(dia, id);
-        sel.onchange = async () => {
-          const d = diaActual();
-          if (!d.categorias) d.categorias = {};
-          if (sel.value) d.categorias[id] = sel.value; else delete d.categorias[id];
-          await guardarPlanActual(false);
-        };
-        etiqueta.appendChild(sel);
-        fila.appendChild(etiqueta);
-      }
+  const zona=$('lista-ejercicios-dia'); zona.textContent='';
+  const bloques=diaActual().bloques;
+  if(!bloques.length) zona.appendChild(crear('p','suave','Añade un bloque para organizar este día.'));
+  const colores={'Fuerza':'#8cb9ff','Resistencia':'#f4a261','Coordinación y agilidad':'#c7a6ff','Flexibilidad y movilidad':'#75c9a5','Velocidad y potencia':'#f1ce70'};
+  const mover=(arr,i,c)=>{const j=i+c;if(j>=0&&j<arr.length)[arr[i],arr[j]]=[arr[j],arr[i]];};
+  const accionesOrden=(arr,i,borrar)=> {
+    const ac=crear('div','acciones');
+    const up=boton('↑','',async()=>{mover(arr,i,-1);await guardarYPintarDia();});
+    const down=boton('↓','',async()=>{mover(arr,i,1);await guardarYPintarDia();});
+    up.disabled=i===0; down.disabled=i===arr.length-1;
+    ac.append(up,down,boton('Quitar','peligro',borrar));return ac;
+  };
+  bloques.forEach((b,bi)=>{
+    const tarjeta=crear('details','tarjeta-interna bloque-dia');
+    tarjeta.open=true;
+    tarjeta.style.borderLeft='4px solid '+(colores[b.bloque]||'#888');
+    const resumen=crear('summary','ultimo-titulo',b.bloque||SIN_CLASIFICAR);
+    const titulo=()=>{resumen.textContent=(bi+1)+'. '+(b.bloque||SIN_CLASIFICAR)+(b.nombre?' · '+b.nombre:'')+' · '+b.apariciones.length+' elemento(s)';};titulo();
+    tarjeta.appendChild(resumen);
+    for(const [k,label] of [['nombre','Nombre del bloque (opcional)'],['notas','Notas del bloque (opcional)']]){
+      const l=crear('label','',label), input=document.createElement(k==='nombre'?'input':'textarea');
+      input.value=b[k];input.onchange=async()=>{b[k]=input.value.trim();titulo();try{await guardarPlanActual(false);}catch(e){alert('No se pudo guardar el cambio.');}};l.appendChild(input);tarjeta.appendChild(l);
+    }
+    tarjeta.appendChild(accionesOrden(bloques,bi,async()=>{
+      if(confirm('¿Quitar este bloque y sus elementos del plan? No se borrarán ejercicios ni registros.')){bloques.splice(bi,1);await guardarYPintarDia();}
+    }));
+    b.apariciones.forEach((a,i)=>{
+      const id=a.ejercicioId,ej=ejercicioPorId(id),fila=crear('div','tarjeta-interna');
+      fila.appendChild(crear('p','ultimo-titulo',(i+1)+'. '+(ej?ej.nombre:a.disciplina||'Ejercicio borrado')));
+      if(a.categoriaOriginal && a.pendiente) fila.appendChild(crear('p','suave','Categoría histórica: '+a.categoriaOriginal));
+      if(ej){
+        fila.appendChild(crear('p','ej-notas',descripcionEj(ej)));
+        if(clasificacionDe(ej).bloque!==b.bloque) fila.appendChild(crear('p','mensaje','La clasificación de la ficha ha cambiado; revisa este bloque.'));
+        if(b.bloque==='Fuerza'){
+          const l=crear('label','categoria-dia','Objetivo de fuerza'),sel=document.createElement('select');
+          rellenar(sel,Object.keys(NEMEA_MODELO.clasificaciones.Fuerza.tipos),'Sin objetivo');
+          sel.value=a.tipoObjetivo||'';
+          sel.onchange=async()=>{const x=diaActual().bloques[bi].apariciones[i];x.tipoObjetivo=sel.value||null;if(x.categoriaOriginal!==null && !Object.hasOwn(x,'categoriaHistorica'))x.categoriaHistorica=x.categoriaOriginal;x.categoriaOriginal=null;x.pendiente=clasificacionDe(ej).pendiente;await guardarYPintarDia();};
+          l.appendChild(sel);fila.appendChild(l);
+        }
       fila.appendChild(crear('p', 'resumen-ultimo', resumenUltimo(id)));
       const reg = crear('div', 'acciones');
       const sd = statsDia[id] || (statsDia[id] = { grupo: '', rango: 'todo', abierto: false });
@@ -638,46 +627,52 @@ function pintarEjerciciosDia() {
       zonaGraf.style.display = sd.abierto ? '' : 'none';
       if (sd.abierto) pintarEstadisticasEn(zonaGraf, ej, sd);
       fila.appendChild(zonaGraf);
+      } else if(a.disciplina){
+        const def=NEMEA_MODELO.clasificaciones.Resistencia;
+        const l=crear('label','','Objetivo de resistencia'),sel=document.createElement('select');
+        const opciones=Object.entries(def.tipos).flatMap(([t,subs])=>subs.map(sub=>[t,sub]));
+        opciones.forEach(([t,sub],j)=>sel.add(new Option(t+' · '+sub,String(j))));
+        sel.value=String(opciones.findIndex(([t,sub])=>t===a.tipoObjetivo&&sub===a.subtipoObjetivo));
+        sel.onchange=async()=>{const x=diaActual().bloques[bi].apariciones[i];[x.tipoObjetivo,x.subtipoObjetivo]=opciones[Number(sel.value)];await guardarYPintarDia();};
+        l.appendChild(sel);fila.appendChild(l);
+        fila.appendChild(crear('p','suave','Registro de sesiones de resistencia: en una fase posterior.'));
+      }
+      fila.appendChild(accionesOrden(b.apariciones,i,async()=>{if(confirm('¿Quitar este elemento del bloque?')){b.apariciones.splice(i,1);await guardarYPintarDia();}}));
+      tarjeta.appendChild(fila);
+    });
+    if(CAPACIDADES.includes(b.bloque)){
+      const sel=document.createElement('select'),l=crear('label','',b.bloque==='Resistencia'?'Disciplina':'Ejercicio de '+b.bloque);
+      l.appendChild(sel);tarjeta.appendChild(l);
+      if(b.bloque==='Resistencia'){
+        rellenar(sel,NEMEA_MODELO.clasificaciones.Resistencia.disciplinas);
+        const tipos=Object.entries(NEMEA_MODELO.clasificaciones.Resistencia.tipos).flatMap(([t,subs])=>subs.map(sub=>[t,sub]));
+        const obj=document.createElement('select'),lo=crear('label','','Objetivo de resistencia');
+        tipos.forEach(([t,sub],j)=>obj.add(new Option(t+' · '+sub,String(j))));lo.appendChild(obj);tarjeta.appendChild(lo);
+        tarjeta.appendChild(boton('Añadir disciplina','principal ancho',async()=>{
+          const [tipoObjetivo,subtipoObjetivo]=tipos[Number(obj.value)];
+          b.apariciones.push({disciplina:sel.value,tipoObjetivo,subtipoObjetivo,categoriaOriginal:null,pendiente:false});await guardarYPintarDia();
+        }));
+      }else{
+        const disponibles=ejercicios.filter(e=>clasificacionDe(e).bloque===b.bloque).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+        disponibles.forEach(e=>sel.add(new Option(e.nombre,String(e.id))));
+        if(!disponibles.length)sel.add(new Option('No hay ejercicios de esta capacidad',''));
+        const add=boton('Añadir ejercicio','principal ancho',async()=>{
+          const e=ejercicioPorId(Number(sel.value));if(!e||clasificacionDe(e).bloque!==b.bloque)return;
+          b.apariciones.push({ejercicioId:e.id,tipoObjetivo:null,subtipoObjetivo:null,categoriaOriginal:null,pendiente:clasificacionDe(e).pendiente});await guardarYPintarDia();
+        });add.disabled=!disponibles.length;tarjeta.appendChild(add);
+      }
     }
-    const botones = crear('div', 'acciones');
-    const subir = boton('↑', '', () => moverEjercicio(pos, -1));
-    subir.disabled = pos === 0;
-    const bajar = boton('↓', '', () => moverEjercicio(pos, 1));
-    bajar.disabled = pos === lista.length - 1;
-    botones.append(subir, bajar, boton('Quitar', 'peligro', () => quitarEjercicioDia(pos)));
-    fila.appendChild(botones);
-    zona.appendChild(fila);
+    zona.appendChild(tarjeta);
   });
 }
-
-async function guardarYPintarDia() {
-  await guardarPlanActual(false);
-  rellenarSelectEjercicios();
+async function guardarYPintarDia(){
+  NEMEA_MODELO.sincronizarDia(diaActual());
+  try{await guardarPlanActual(false);}catch(e){alert('No se pudo guardar el cambio. Vuelve a abrir NEMEA.');return;}
   pintarEjerciciosDia();
 }
-
-$('btn-anadir-ejercicio').onclick = async () => {
-  const id = Number($('select-ejercicio-dia').value);
-  if (!id) return;
-  diaActual().ejercicios.push(id);
-  await guardarYPintarDia();
+$('btn-anadir-bloque').onclick=async()=>{
+  diaActual().bloques.push(NEMEA_MODELO.bloqueNuevo($('select-bloque-dia').value));await guardarYPintarDia();
 };
-
-async function moverEjercicio(pos, cambio) {
-  const l = diaActual().ejercicios;
-  const nueva = pos + cambio;
-  if (nueva < 0 || nueva >= l.length) return;
-  [l[pos], l[nueva]] = [l[nueva], l[pos]];
-  await guardarYPintarDia();
-}
-
-async function quitarEjercicioDia(pos) {
-  const d = diaActual();
-  const id = d.ejercicios[pos];
-  d.ejercicios.splice(pos, 1);
-  if (d.categorias) delete d.categorias[id];
-  await guardarYPintarDia();
-}
 
 $('btn-cerrar-dia').onclick = () => {
   $('modal-dia').classList.add('oculto');
@@ -1253,16 +1248,18 @@ function crearPdfPlan(plan) {
     const W = CW - 24, xi = M + 12, wTexto = W - 38;
     const lineasNota = dia.notas ? pdfLineas('Nota: ' + dia.notas, false, 9.5, W - 14) : [];
     const hNota = lineasNota.length ? lineasNota.length * 12.5 + 10 + 6 : 0;
-    const filas = dia.ejercicios.map((id, pos) => {
-      const ej = ejercicioPorId(id);
-      const nombre = pdfLineas(ej ? ej.nombre : 'Ejercicio borrado', true, 10.5, wTexto);
-      let etq = [];
+    const filas = (dia.bloques||[]).flatMap(b=>b.apariciones.length?b.apariciones.map(a=>({b,a})): [{b,a:{}}]).map(({b,a}, pos) => {
+      const ej = ejercicioPorId(a.ejercicioId);
+      const nombre = pdfLineas((b.nombre?b.nombre+' · ':'')+(ej ? ej.nombre : a.disciplina||'Bloque sin elementos')+(b.notas?' · '+b.notas:''), true, 10.5, wTexto);
+      let etq = [[b.bloque||SIN_CLASIFICAR,true]];
+      if(a.tipoObjetivo) etq.push([a.tipoObjetivo,false]);
+      if(a.subtipoObjetivo) etq.push([a.subtipoObjetivo,false]);
+      if(a.categoriaOriginal&&a.pendiente) etq.push([a.categoriaOriginal,false]);
       if (ej) {
         if (familiaDe(ej) !== 'Muscular') etq.push([familiaDe(ej), false]);
         etq.push([ej.grupo, false]);
         if (ej.carga) etq.push([ej.carga, false]);
-        const cat = familiaDe(ej) === 'Muscular' ? categoriaDe(dia, id) : '';
-        if (cat) etq.push([cat, true]);
+
       }
       const hEtq = etq.length ? etiquetas(etq, 0, 0, wTexto, false) : 0;
       const h = 8 + nombre.length * 13 + (hEtq ? 3 + hEtq : 0) + 8;
@@ -1332,7 +1329,7 @@ function crearPdfPlan(plan) {
   asegura(HR + 10);
   caja(M, y, CW, HR, COL.tarjeta, COL.borde, 10);
   texto('Resumen del plan', M + 14, y + 25, 13, true, COL.acento);
-  texto('Ejercicios musculares por categoría, sumando todos los días del plan.', M + 14, y + 40, 9, false, COL.gris);
+  texto('Radar heredado de fuerza por categoría, sumando todos los días del plan.', M + 14, y + 40, 9, false, COL.gris);
   const cx = PW / 2, cy = y + 48 + alturaRadar / 2, R = 85, n = CATEGORIAS.length;
   const maximo = Math.max(1, ...CATEGORIAS.map(c => est.conteo[c]));
   const punto = (i, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };

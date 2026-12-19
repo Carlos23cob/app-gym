@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.webp">
 <link rel="apple-touch-icon" href="icon-192.webp">
-<link rel="stylesheet" href="styles.css?v=1181">
+<link rel="stylesheet" href="styles.css?v=119">
 </head>
 <body>
 <header class="cabecera">
@@ -71,7 +71,7 @@
   </section>
 
   <p class="version" id="estado-red"></p>
-  <p class="version" id="version-nemea">NEMEA v1.18.1 · Catálogo actualizado</p>
+  <p class="version" id="version-nemea">NEMEA v1.19 · Planes y bloques</p>
   <p id="aviso-version" class="mensaje error" hidden></p>
 </main>
 
@@ -124,7 +124,7 @@
     <label>Nombre del entrenamiento
       <input id="p-nombre" type="text" required maxlength="60" placeholder="Ej: Hipertrofia 2 semanas">
     </label>
-    <label>Tipo de plan
+    <label>Capacidad del bloque inicial de los días nuevos
       <select id="p-tipo" required></select>
     </label>
     <label>Número de semanas
@@ -172,12 +172,12 @@
     <label>Notas de este día
       <textarea id="dia-notas" rows="3" placeholder="Ej: empezar con movilidad de hombro"></textarea>
     </label>
-    <h4>Ejercicios del día</h4>
+    <h4>Bloques del día</h4>
     <div id="lista-ejercicios-dia"></div>
     <div class="tarjeta-interna">
-      <h4>Añadir ejercicio al día</h4>
-      <select id="select-ejercicio-dia"></select>
-      <button id="btn-anadir-ejercicio" class="boton principal ancho">Añadir ejercicio</button>
+      <h4>Añadir bloque al día</h4>
+      <select id="select-bloque-dia"></select>
+      <button id="btn-anadir-bloque" class="boton principal ancho">Añadir bloque</button>
     </div>
     <button id="btn-cerrar-dia" class="boton ancho">Volver al plan</button>
   </div>
@@ -280,20 +280,20 @@
 
 <div id="zona-impresion"></div>
 
-<script src="modelo.js?v=1181"></script>
-<script src="db.js?v=1181"></script>
-<script src="app-v1181.js?v=1181"></script>
-<script src="datos.js?v=1181"></script>
-<script src="temporizador.js?v=1181"></script>
-<script src="records.js?v=1181"></script>
-<script src="recordatorio.js?v=1181"></script>
+<script src="modelo.js?v=119"></script>
+<script src="db.js?v=119"></script>
+<script src="app-v119.js?v=119"></script>
+<script src="datos.js?v=119"></script>
+<script src="temporizador.js?v=119"></script>
+<script src="records.js?v=119"></script>
+<script src="recordatorio.js?v=119"></script>
 <script>
   // No dar por actualizada una página si el código cargado no corresponde a esta entrega.
   (function(){
     const esperadas=['Fuerza','Resistencia','Coordinación y agilidad','Flexibilidad y movilidad','Velocidad y potencia'];
     const filtro=document.getElementById('filtro-familia');
     const valores=Array.from(filtro.options,o=>o.value);
-    const correctos=window.NEMEA_BUILD==='1.18.1' && esperadas.every(v=>valores.includes(v)) &&
+    const correctos=window.NEMEA_BUILD==='1.19' && esperadas.every(v=>valores.includes(v) && Array.from(document.getElementById("p-tipo").options,o=>o.value).includes(v)) &&
       typeof BD!=='undefined' && typeof BD.migrarCatalogo==='function';
     if(!correctos){
       document.getElementById('version-nemea').textContent='Actualización incompleta';

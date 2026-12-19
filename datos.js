@@ -27,7 +27,7 @@ const textoCopia = v => typeof v === 'string';
 function validarCopia(datos) {
   function exigir(condicion, detalle) { if (!condicion) throw new Error(detalle); }
   exigir(objetoCopia(datos) && datos.app === 'APP GYM', 'El archivo no pertenece a NEMEA / APP GYM.');
-  exigir(Number.isInteger(datos.formato) && datos.formato >= 1 && datos.formato <= 8,
+  exigir(Number.isInteger(datos.formato) && datos.formato >= 1 && datos.formato <= 9,
     'Formato de copia desconocido o no compatible con esta versión.');
   const antiguo = datos.formato < 7;
   const avisos = [];
@@ -55,7 +55,7 @@ function validarCopia(datos) {
     exigir(textoCopia(e.nombre) && e.nombre.trim(), lugar + ': nombre vacío o no válido.');
     if (antiguo && !e.familia) e.familia = 'Muscular';
     exigir(textoCopia(e.familia), lugar + ': familia no válida.');
-    if(datos.formato===8) exigir(Object.hasOwn(e,'clasificacionNemea'), lugar + ': falta clasificación del modelo 1.');
+    if(datos.formato>=8) exigir(Object.hasOwn(e,'clasificacionNemea'), lugar + ': falta clasificación del modelo 1.');
     if(Object.hasOwn(e,'clasificacionNemea')) NEMEA_MODELO.clasificarFicha(e);
     ['grupo', 'carga', 'notas'].forEach(k => opcionalTexto(e, k, lugar));
   });
@@ -82,7 +82,7 @@ function validarCopia(datos) {
     const lugar = 'Plan ' + p.id;
     exigir(textoCopia(p.nombre) && p.nombre.trim(), lugar + ': nombre no válido.');
     if (antiguo && !p.tipo) p.tipo = 'Muscular';
-    exigir(TIPOS_PLAN.includes(p.tipo), lugar + ': tipo de plan no compatible.');
+    exigir(datos.formato===9 ? (p.versionPlan===1 && (p.tipo===undefined || TIPOS_PLAN.includes(p.tipo))) : TIPOS_PLAN.includes(p.tipo), lugar + ': tipo de plan no compatible.');
     opcionalTexto(p, 'notas', lugar);
     exigir(Array.isArray(p.semanas), lugar + ': semanas no válidas.');
     p.semanas.forEach((s, i) => {
@@ -106,8 +106,9 @@ function validarCopia(datos) {
     });
   });
   if (antiguo) avisos.push('Copia de formato anterior: se completarán los campos antiguos ausentes compatibles.');
-  const migrada=NEMEA_MODELO.migrarCatalogo({ ejercicios:datos.ejercicios,registros:datos.registros,planes:datos.planes });
+  const migrada=NEMEA_MODELO.migrarPlanes({ ejercicios:datos.ejercicios,registros:datos.registros,planes:datos.planes });
   if(migrada.cambio.length) avisos.push('Se adaptarán '+migrada.cambio.length+' fichas a la clasificación nueva, sin cambiar sus históricos.');
+  if(migrada.cambioPlanes.length) avisos.push('Se adaptarán '+migrada.cambioPlanes.length+' planes a bloques, conservando el orden.');
   return { copia:migrada.copia, avisos };
 }
 
@@ -115,7 +116,7 @@ $('btn-exp-json').onclick = async () => {
   try {
     const { ejercicios: ej, registros: reg, planes: pl } = await BD.leerCopia();
     // Si la migración no pudo completarse, exportar la base heredada con su formato original.
-    const formato=ej.every(e=>Object.hasOwn(e,'clasificacionNemea'))?8:7;
+    const formato=pl.every(p=>p.versionPlan===1)&&ej.every(e=>Object.hasOwn(e,'clasificacionNemea'))?9:ej.every(e=>Object.hasOwn(e,'clasificacionNemea'))?8:7;
     const copia = { app: 'APP GYM', formato, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl };
     descargar('nemea-copia-' + fechaHoy() + '.json', JSON.stringify(copia, null, 2), 'application/json');
     if (typeof window.copiaExportada === 'function') window.copiaExportada();

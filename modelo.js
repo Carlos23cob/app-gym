@@ -119,7 +119,7 @@ const NEMEA_MODELO = (() => {
     }
     const origen = structuredClone(entrada);
     if (propio(origen,'app') || propio(origen,'formato')) {
-      exigir(origen.app === 'APP GYM' && Number.isInteger(origen.formato) && origen.formato >= 1 && origen.formato <= 8,
+      exigir(origen.app === 'APP GYM' && Number.isInteger(origen.formato) && origen.formato >= 1 && origen.formato <= 9,
         'Formato de origen no compatible con este ensayo.');
     }
     for (const nombre of ['ejercicios','registros','planes']) {
@@ -156,6 +156,7 @@ const NEMEA_MODELO = (() => {
     const fichas = new Map(catalogo.map(e => [e.ejercicioId,e.clasificacion]));
     const planes = origen.planes.map(p => ({planId:p.id,semanas:p.semanas.map((s,si) => ({
       indice:si,dias:s.dias.map((d,di) => {
+        if(p.versionPlan===1 && Array.isArray(d.bloques)) return {indice:di,bloques:structuredClone(d.bloques)};
         const bloques = [];
         d.ejercicios.forEach((id,posicion) => {
           const ficha = fichas.get(id);
@@ -191,9 +192,67 @@ const NEMEA_MODELO = (() => {
     preparar(ensayo.origen); // validar también el resultado antes de escribir.
     return {copia:ensayo.origen,cambio};
   }
+  // Los bloques son la fuente de verdad; los campos antiguos se mantienen para compatibilidad.
+  function bloqueNuevo(bloque) { return {bloque,nombre:'',notas:'',apariciones:[]}; }
+  function categoriaActual(a) {
+    return Object.keys(objetivosAntiguos).find(k=>objetivosAntiguos[k]===a.tipoObjetivo) || a.categoriaOriginal || null;
+  }
+  function sincronizarDia(d) {
+    d.ejercicios=[]; d.categorias={};
+    for (const b of d.bloques) for (const a of b.apariciones) {
+      if (!a.ejercicioId) continue;
+      d.ejercicios.push(a.ejercicioId);
+      const c=categoriaActual(a);
+      if(c) d.categorias[a.ejercicioId]=c;
+    }
+  }
+  function validarBloques(p, ids) {
+    exigir(p.versionPlan===1,'Versión de plan incompatible.');
+    for(const s of p.semanas) for(const d of s.dias) {
+      exigir(Array.isArray(d.bloques),'Faltan bloques del día.');
+      const flat=[];
+      for(const b of d.bloques) {
+        exigir(objeto(b) && (propio(clasificaciones,b.bloque)||b.bloque===null) &&
+          typeof b.nombre==='string' && typeof b.notas==='string' && Array.isArray(b.apariciones),'Bloque no válido.');
+        for(const a of b.apariciones) {
+          exigir(objeto(a) && (a.categoriaOriginal===null||typeof a.categoriaOriginal==='string') &&
+            typeof a.pendiente==='boolean','Aparición no válida.');
+          if(b.bloque===R) {
+            exigir(!propio(a,'ejercicioId') && validarDisciplina(a.disciplina,a.tipoObjetivo,a.subtipoObjetivo),'Disciplina no válida.');
+          } else {
+            exigir(!propio(a,'disciplina') && ids.has(a.ejercicioId),'Ejercicio de bloque inexistente.');
+            exigir(a.subtipoObjetivo===null && (a.tipoObjetivo===null || (b.bloque===F && propio(clasificaciones[F].tipos,a.tipoObjetivo))),'Objetivo de bloque no válido.');
+            flat.push(a.ejercicioId);
+          }
+        }
+      }
+      exigir(JSON.stringify(flat)===JSON.stringify(d.ejercicios),'El orden de bloques y ejercicios no coincide.');
+    }
+  }
+  function migrarPlanes(entrada) {
+    const resultado=migrarCatalogo(entrada);
+    const ensayo=preparar(resultado.copia);
+    const ids=new Set(resultado.copia.ejercicios.map(e=>e.id));
+    const cambioPlanes=[];
+    resultado.copia.planes.forEach((p,i)=>{
+      if(!propio(p,'versionPlan')) {
+        p.semanas.forEach((s,si)=>s.dias.forEach((d,di)=>{
+          exigir(!propio(d,'bloques'),'Bloques sin versión: no se pueden sobrescribir.');
+          d.bloques=ensayo.vista.planes[i].semanas[si].dias[di].bloques.map(b=>({...b,nombre:'',notas:''}));
+          if(!d.bloques.length) {
+            const inicial=p.tipo==='Muscular'?F:['Movilidad','Flexibilidad'].includes(p.tipo)?M:null;
+            if(inicial) d.bloques.push(bloqueNuevo(inicial));
+          }
+        }));
+        p.versionPlan=1; cambioPlanes.push(p.id);
+      }
+      validarBloques(p,ids);
+    });
+    return {...resultado,cambioPlanes};
+  }
   function familiaCompatible(bloque,tipo) {
     if (bloque === M) return tipo === 'Flexibilidad' ? 'Flexibilidad' : 'Movilidad';
     return 'Muscular';
   }
-  return Object.freeze({VERSION,migrarCatalogo,familiaCompatible,clasificaciones,gruposZonas,cargas,validarClasificacion,validarDisciplina,clasificarFicha,preparar});
+  return Object.freeze({VERSION,migrarCatalogo,migrarPlanes,bloqueNuevo,sincronizarDia,categoriaActual,familiaCompatible,clasificaciones,gruposZonas,cargas,validarClasificacion,validarDisciplina,clasificarFicha,preparar});
 })();
