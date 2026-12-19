@@ -1,4 +1,5 @@
-// NEMEA v1.5 - Tema rojo y blanco, nombre NEMEA con el león (incluye estadísticas y PDF del plan y del ejercicio)
+// NEMEA v1.18.1 — Catálogo y corrección de actualización
+window.NEMEA_BUILD='1.18.1';
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
@@ -79,7 +80,7 @@ const TODAS_LAS_ZONAS = NEMEA_MODELO.gruposZonas;
 rellenar($('filtro-familia'), [...CAPACIDADES,SIN_CLASIFICAR], 'Todas las capacidades');
 rellenar($('filtro-grupo'), TODAS_LAS_ZONAS, 'Todos los grupos y zonas');
 rellenar($('filtro-carga'), [...NEMEA_MODELO.cargas,'Sin carga'], 'Todas las cargas');
-rellenar($('f-familia'), BLOQUES_EJ);
+rellenar($('f-familia'), CAPACIDADES);
 rellenar($('f-carga'), NEMEA_MODELO.cargas, 'Sin carga');
 rellenar($('p-tipo'), TIPOS_PLAN);
 rellenarNumeros($('p-semanas'), MAX_SEMANAS);
@@ -210,6 +211,9 @@ function pintarLista() {
 }
 function ajustarFormularioFamilia(tipoElegido,subtipoElegido) {
   const bloque=$('f-familia').value;
+  const resistencia=bloque==='Resistencia';
+  $('f-resistencia-aviso').hidden=!resistencia;
+  $('f-guardar').disabled=resistencia;
   const tipos=tiposFijos(bloque);
   opcionesSelect($('f-tipo'),tipos,'Seleccionar tipo',tipoElegido);
   $('f-tipo-label').hidden=!tipos.length;
@@ -224,7 +228,7 @@ function abrirFormulario(ej) {
   $('titulo-form').textContent=ej?'Editar ejercicio':'Nuevo ejercicio';
   $('f-nombre').value=ej?ej.nombre:'';
   const c=ej?clasificacionDe(ej):{bloque:'Fuerza',tipo:null,subtipo:null};
-  opcionesSelect($('f-familia'),BLOQUES_EJ,'Seleccionar capacidad',c.bloque);
+  opcionesSelect($('f-familia'),CAPACIDADES,'Seleccionar capacidad',c.bloque);
   ajustarFormularioFamilia(c.tipo,c.subtipo);
   const grupos=[...TODAS_LAS_ZONAS]; if(ej?.grupo&&!grupos.includes(ej.grupo))grupos.push(ej.grupo);
   opcionesSelect($('f-grupo'),grupos,'Sin grupo o zona',ej?.grupo);
@@ -239,6 +243,7 @@ function abrirFormulario(ej) {
 function cerrarFormulario(){$('modal').classList.add('oculto');}
 $('btn-nuevo').onclick=()=>abrirFormulario(null);
 $('btn-cancelar').onclick=cerrarFormulario;
+$('f-ver-disciplinas').onclick=()=>{cerrarFormulario();$('buscador').value='';$('filtro-familia').value='Resistencia';$('filtro-grupo').value='';$('filtro-carga').value='';actualizarFiltros();};
 $('formulario').addEventListener('submit',async ev=>{
   ev.preventDefault();
   const nombre=$('f-nombre').value.trim();if(!nombre)return;

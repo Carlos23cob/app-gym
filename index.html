@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.webp">
 <link rel="apple-touch-icon" href="icon-192.webp">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=1181">
 </head>
 <body>
 <header class="cabecera">
@@ -71,7 +71,8 @@
   </section>
 
   <p class="version" id="estado-red"></p>
-  <p class="version">NEMEA v1.18 · Catálogo de ejercicios</p>
+  <p class="version" id="version-nemea">NEMEA v1.18.1 · Catálogo actualizado</p>
+  <p id="aviso-version" class="mensaje error" hidden></p>
 </main>
 
 <nav class="navegacion">
@@ -98,6 +99,7 @@
       <select id="f-subtipo"></select>
     </label>
     <p id="f-pendiente" class="suave" hidden></p>
+    <div id="f-resistencia-aviso" class="tarjeta-interna" hidden><p>Resistencia utiliza tres disciplinas fijas: Carrera, Piscina y Bici. No hace falta crear ejercicios duplicados. Sus sesiones se incorporarán en v1.21.</p><button id="f-ver-disciplinas" type="button" class="boton ancho">Ver disciplinas</button></div>
     <label id="f-confirmar-label" hidden><input type="checkbox" id="f-confirmar"> Confirmar clasificación como Fuerza</label>
     <label><span id="etiqueta-grupo">Grupo muscular o zona</span>
       <select id="f-grupo"></select>
@@ -110,7 +112,7 @@
     </label>
     <div class="fila-botones">
       <button type="button" id="btn-cancelar" class="boton">Cancelar</button>
-      <button type="submit" class="boton principal">Guardar</button>
+      <button id="f-guardar" type="submit" class="boton principal">Guardar</button>
     </div>
   </form>
 </div>
@@ -278,12 +280,29 @@
 
 <div id="zona-impresion"></div>
 
-<script src="modelo.js"></script>
-<script src="db.js"></script>
-<script src="app.js"></script>
-<script src="datos.js"></script>
-<script src="temporizador.js"></script>
-<script src="records.js"></script>
-<script src="recordatorio.js"></script>
+<script src="modelo.js?v=1181"></script>
+<script src="db.js?v=1181"></script>
+<script src="app-v1181.js?v=1181"></script>
+<script src="datos.js?v=1181"></script>
+<script src="temporizador.js?v=1181"></script>
+<script src="records.js?v=1181"></script>
+<script src="recordatorio.js?v=1181"></script>
+<script>
+  // No dar por actualizada una página si el código cargado no corresponde a esta entrega.
+  (function(){
+    const esperadas=['Fuerza','Resistencia','Coordinación y agilidad','Flexibilidad y movilidad','Velocidad y potencia'];
+    const filtro=document.getElementById('filtro-familia');
+    const valores=Array.from(filtro.options,o=>o.value);
+    const correctos=window.NEMEA_BUILD==='1.18.1' && esperadas.every(v=>valores.includes(v)) &&
+      typeof BD!=='undefined' && typeof BD.migrarCatalogo==='function';
+    if(!correctos){
+      document.getElementById('version-nemea').textContent='Actualización incompleta';
+      const aviso=document.getElementById('aviso-version');
+      aviso.hidden=false;
+      aviso.textContent='Hay archivos de distintas versiones. Cierra NEMEA, vuelve a abrir con conexión y comprueba la versión. No borres los datos del navegador.';
+      document.getElementById('btn-nuevo').disabled=true;
+    }
+  })();
+</script>
 </body>
 </html>
