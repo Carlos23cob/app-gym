@@ -1,5 +1,5 @@
-// NEMEA v1.20 — Registro universal de series
-window.NEMEA_BUILD='1.20';
+// NEMEA v1.21 — Sesiones de resistencia
+window.NEMEA_BUILD='1.21';
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
@@ -184,7 +184,8 @@ function pintarLista() {
   disciplinas.forEach(nombre=>{
     const t=crear('div','tarjeta');
     t.append(crear('p','ej-nombre',nombre),etiquetas([['Resistencia',true]]),
-      crear('p','suave','Registro de sesiones disponible en v1.21.'));
+      crear('p','suave','Historial y registro de sesiones'));
+    const ac=crear('div','acciones'); ac.append(boton('Abrir','principal resistencia-boton',()=>abrirDisciplina(nombre)));t.appendChild(ac);
     lista.appendChild(t);
   });
   visibles.forEach(e=>{
@@ -635,7 +636,7 @@ function pintarEjerciciosDia() {
         sel.value=String(opciones.findIndex(([t,sub])=>t===a.tipoObjetivo&&sub===a.subtipoObjetivo));
         sel.onchange=async()=>{const x=diaActual().bloques[bi].apariciones[i];[x.tipoObjetivo,x.subtipoObjetivo]=opciones[Number(sel.value)];await guardarYPintarDia();};
         l.appendChild(sel);fila.appendChild(l);
-        fila.appendChild(crear('p','suave','Registro de sesiones de resistencia: en una fase posterior.'));
+        fila.appendChild(boton('Registrar sesión','principal ancho resistencia-boton',()=>abrirDisciplina(a.disciplina,a.tipoObjetivo,a.subtipoObjetivo,true)));
       }
       fila.appendChild(accionesOrden(b.apariciones,i,async()=>{if(confirm('¿Quitar este elemento del bloque?')){b.apariciones.splice(i,1);await guardarYPintarDia();}}));
       tarjeta.appendChild(fila);

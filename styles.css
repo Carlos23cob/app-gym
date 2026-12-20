@@ -123,3 +123,13 @@ textarea.nota-plan{min-height:60px;margin-bottom:10px;font-size:.95rem}
 #modal-ejercicio #btn-guardar-registro{background:var(--acento-serie);border-color:var(--acento-serie);color:#101012}
 #modal-ejercicio #btn-guardar-registro:focus-visible{outline:2px solid white;outline-offset:3px}
 #modal-ejercicio [hidden]{display:none!important}
+
+/* v1.21: registro global de resistencia. */
+#modal-resistencia{z-index:35;--acento:#fb923c}
+#modal-resistencia #ses-titulo,#modal-resistencia #ses-form-titulo{color:#fb923c}
+.boton.principal.resistencia-boton{background:#fb923c;border-color:#fb923c;color:#101012}
+.zonas-sesion{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.zonas-sesion input{padding:8px 4px;min-width:0}
+@media(max-width:375px){.zonas-sesion{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#modal-resistencia [hidden]{display:none!important}
+#ses-historial .serie-linea{overflow-wrap:anywhere;white-space:pre-wrap}

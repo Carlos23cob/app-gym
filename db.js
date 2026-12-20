@@ -3,8 +3,8 @@
 const BD = {
   abrir() {
     return new Promise((ok, fallo) => {
-      const p = indexedDB.open('app-gym', 4);
-      p.onupgradeneeded = () => {
+      const p = indexedDB.open('app-gym', 5);
+      p.onupgradeneeded = evento => {
         const bd = p.result;
         if (!bd.objectStoreNames.contains('ejercicios')) {
           bd.createObjectStore('ejercicios', { keyPath: 'id', autoIncrement: true });
@@ -14,10 +14,14 @@ const BD = {
           reg.createIndex('ejercicioId', 'ejercicioId');
           reg.createIndex('fecha', 'fecha');
         }
+        if (!bd.objectStoreNames.contains('sesiones')) {
+          const ses=bd.createObjectStore('sesiones',{keyPath:'id',autoIncrement:true});
+          ses.createIndex('disciplina','disciplina');ses.createIndex('fecha','fecha');
+        }
         if (!bd.objectStoreNames.contains('planes')) {
           bd.createObjectStore('planes', { keyPath: 'id', autoIncrement: true });
         }
-        if (bd.objectStoreNames.contains('entrenamientos')) {
+        if (evento.oldVersion<4 && bd.objectStoreNames.contains('entrenamientos')) {
           bd.deleteObjectStore('entrenamientos');
         }
       };
@@ -51,18 +55,18 @@ const BD = {
     });
   },
 
-  // Una copia consistente de los tres almacenes, tomada en la misma lectura.
+  // Una copia consistente de los cuatro almacenes, tomada en la misma lectura.
   async leerCopia() {
     const bd = await this.abrir();
     return new Promise((ok, fallo) => {
       let t;
       try {
-        t = bd.transaction(['ejercicios', 'registros', 'planes'], 'readonly');
+        t = bd.transaction(['ejercicios', 'registros', 'planes', 'sesiones'], 'readonly');
         t.onabort = () => { bd.close(); fallo(t.error || new Error('Lectura cancelada')); };
-        const peticiones = ['ejercicios', 'registros', 'planes'].map(n => t.objectStore(n).getAll());
+        const peticiones = ['ejercicios', 'registros', 'planes', 'sesiones'].map(n => t.objectStore(n).getAll());
         t.oncomplete = () => {
           bd.close();
-          ok({ ejercicios: peticiones[0].result, registros: peticiones[1].result, planes: peticiones[2].result });
+          ok({ ejercicios: peticiones[0].result, registros: peticiones[1].result, planes: peticiones[2].result, sesiones: peticiones[3].result });
         };
       } catch (e) { if (t) try { t.abort(); } catch (_) {} bd.close(); fallo(e); }
     });
@@ -107,14 +111,15 @@ const BD = {
   // Restauración atómica: todos los borrados y escrituras pertenecen a UNA transacción.
   // Una petición fallida provoca su aborto automático; no se cancela el evento error.
   async restaurarCopia(copia) {
+    if(!Array.isArray(copia.sesiones)) throw new Error('Falta el almacén de sesiones de la copia preparada.');
     const bd = await this.abrir();
     return new Promise((ok, fallo) => {
       let t, error;
       try {
-        t = bd.transaction(['ejercicios', 'registros', 'planes'], 'readwrite');
+        t = bd.transaction(['ejercicios', 'registros', 'planes', 'sesiones'], 'readwrite');
         t.oncomplete = () => { bd.close(); ok(); };
         t.onabort = () => { bd.close(); fallo(error || t.error || new Error('Restauración cancelada')); };
-        for (const nombre of ['ejercicios', 'registros', 'planes']) {
+        for (const nombre of ['ejercicios', 'registros', 'planes', 'sesiones']) {
           const almacen = t.objectStore(nombre);
           almacen.clear();
           // add, no put: un ID duplicado no debe sobrescribir silenciosamente otro.
@@ -128,6 +133,11 @@ const BD = {
       }
     });
   },
+
+  // Sesiones globales, independientes de las series.
+  todasSesiones() { return this._op('sesiones', 'readonly', s => s.getAll()); },
+  guardarSesion(sesion) { return this._op('sesiones', 'readwrite', s => s.put(sesion)); },
+  borrarSesion(id) { return this._op('sesiones', 'readwrite', s => s.delete(id)); },
 
   // Ejercicios
   todos() { return this._op('ejercicios', 'readonly', s => s.getAll()); },
