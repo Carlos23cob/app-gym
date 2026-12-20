@@ -1,5 +1,5 @@
-// NEMEA v1.26 — Copias y exportaciones
-window.NEMEA_BUILD='1.26';
+// NEMEA v2.0 — Versión estable
+window.NEMEA_BUILD='2.0';
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
@@ -1699,7 +1699,8 @@ function exportarPdfEjercicio() {
 $('btn-pdf-ejercicio').onclick = exportarPdfEjercicio;
 // FIN PDF propio
 
-cargar();
+// Esperar a que todos los módulos de interfaz estén disponibles antes de cargar IndexedDB.
+document.addEventListener('DOMContentLoaded', () => cargar(), {once:true});
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
