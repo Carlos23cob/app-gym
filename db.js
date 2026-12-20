@@ -1,9 +1,37 @@
+// Configuración persistente v1.26: solo preferencias reales de NEMEA.
+// Permisos del navegador, temporizadores en marcha y avisos pospuestos son locales/transitorios.
+const RECORDATORIO_DEFECTO=Object.freeze({activo:false,modo:'semanal',diaSemana:6,diaMes:1,hora:'10:00',activadoEn:0,notificadoT:0});
+function configuracionDefecto(){return {version:1,recordatorio:{...RECORDATORIO_DEFECTO},ultimaCopia:0};}
+const fechaConfigValida=v=>Number.isSafeInteger(v)&&v>=0&&v<=8640000000000000;
+function validarConfiguraciones(c){
+  const r=c?.recordatorio;
+  if(!c||typeof c!=='object'||Array.isArray(c)||c.version!==1||!r||typeof r!=='object'||Array.isArray(r)||
+    typeof r.activo!=='boolean'||!['semanal','mensual'].includes(r.modo)||!Number.isInteger(r.diaSemana)||r.diaSemana<0||r.diaSemana>6||
+    !Number.isInteger(r.diaMes)||r.diaMes<1||r.diaMes>31||typeof r.hora!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.hora)||
+    !fechaConfigValida(r.activadoEn)||!fechaConfigValida(r.notificadoT)||!fechaConfigValida(c.ultimaCopia))throw new Error('Configuración del recordatorio no válida.');
+  return c;
+}
+function configuracionLegada(){
+  const c=configuracionDefecto();
+  try{
+    const r=JSON.parse(localStorage.getItem('nemea-recordatorio')||'{}');
+    // Recuperar cada valor válido de la configuración antigua, sin copiar otras claves del navegador.
+    for(const k of Object.keys(c.recordatorio)){
+      if(!r||!Object.hasOwn(r,k))continue;
+      const candidato={...c,recordatorio:{...c.recordatorio,[k]:r[k]}};
+      try{validarConfiguraciones(candidato);c.recordatorio[k]=r[k];}catch(_){}
+    }
+    const fecha=Number(localStorage.getItem('nemea-ultima-copia')||0);if(fechaConfigValida(fecha))c.ultimaCopia=fecha;
+  }catch(_){}
+  return c;
+}
+
 // Base de datos local (IndexedDB) de NEMEA (el nombre interno "app-gym" no se cambia para no perder datos)
 // Guarda ejercicios, registros y planes de entrenamiento dentro del navegador de este dispositivo.
 const BD = {
   abrir() {
     return new Promise((ok, fallo) => {
-      const p = indexedDB.open('app-gym', 6);
+      const p = indexedDB.open('app-gym', 7);
       p.onupgradeneeded = evento => {
         const bd = p.result;
         if (!bd.objectStoreNames.contains('ejercicios')) {
@@ -24,6 +52,10 @@ const BD = {
         }
         if (!bd.objectStoreNames.contains('planes')) {
           bd.createObjectStore('planes', { keyPath: 'id', autoIncrement: true });
+        }
+        if (!bd.objectStoreNames.contains('configuraciones')) {
+          const almacen=bd.createObjectStore('configuraciones',{keyPath:'id'});
+          almacen.add({id:'preferencias',valor:configuracionLegada()});
         }
         if (evento.oldVersion<4 && bd.objectStoreNames.contains('entrenamientos')) {
           bd.deleteObjectStore('entrenamientos');
@@ -59,18 +91,19 @@ const BD = {
     });
   },
 
-  // Una copia consistente de los cuatro almacenes, tomada en la misma lectura.
+  // Una copia consistente de los seis almacenes, tomada en la misma lectura.
   async leerCopia() {
     const bd = await this.abrir();
     return new Promise((ok, fallo) => {
       let t;
       try {
-        t = bd.transaction(['ejercicios', 'registros', 'planes', 'sesiones', 'documentos'], 'readonly');
+        t = bd.transaction(['ejercicios', 'registros', 'planes', 'sesiones', 'documentos','configuraciones'], 'readonly');
         t.onabort = () => { bd.close(); fallo(t.error || new Error('Lectura cancelada')); };
         const peticiones = ['ejercicios', 'registros', 'planes', 'sesiones', 'documentos'].map(n => t.objectStore(n).getAll());
+        const preferencias=t.objectStore('configuraciones').get('preferencias');
         t.oncomplete = () => {
           bd.close();
-          ok({ ejercicios: peticiones[0].result, registros: peticiones[1].result, planes: peticiones[2].result, sesiones: peticiones[3].result, documentos: peticiones[4].result });
+          ok({ configuraciones:preferencias.result?.valor||configuracionDefecto(), ejercicios: peticiones[0].result, registros: peticiones[1].result, planes: peticiones[2].result, sesiones: peticiones[3].result, documentos: peticiones[4].result });
         };
       } catch (e) { if (t) try { t.abort(); } catch (_) {} bd.close(); fallo(e); }
     });
@@ -120,9 +153,10 @@ const BD = {
     return new Promise((ok, fallo) => {
       let t, error;
       try {
-        t = bd.transaction(['ejercicios', 'registros', 'planes', 'sesiones', 'documentos'], 'readwrite');
+        t = bd.transaction(['ejercicios', 'registros', 'planes', 'sesiones', 'documentos','configuraciones'], 'readwrite');
         t.oncomplete = () => { bd.close(); ok(); };
         t.onabort = () => { bd.close(); fallo(error || t.error || new Error('Restauración cancelada')); };
+        if(Object.hasOwn(copia,'configuraciones'))t.objectStore('configuraciones').put({id:'preferencias',valor:validarConfiguraciones(copia.configuraciones)});
         for (const nombre of ['ejercicios', 'registros', 'planes', 'sesiones', 'documentos']) {
           const almacen = t.objectStore(nombre);
           almacen.clear();
@@ -135,6 +169,25 @@ const BD = {
           try { t.abort(); } catch (_) { bd.close(); fallo(e); }
         } else { bd.close(); fallo(e); }
       }
+    });
+  },
+
+  async leerConfiguraciones(){
+    const fila=await this._op('configuraciones','readonly',s=>s.get('preferencias'));
+    return validarConfiguraciones(fila?.valor||configuracionDefecto());
+  },
+  // Cambios parciales compuestos sobre el último estado, dentro de una transacción.
+  async actualizarConfiguraciones(cambiar){
+    const bd=await this.abrir();
+    return new Promise((ok,fallo)=>{
+      let t,error,resultado;
+      try{
+        t=bd.transaction('configuraciones','readwrite');const a=t.objectStore('configuraciones');
+        t.oncomplete=()=>{bd.close();ok(resultado);};
+        t.onabort=()=>{bd.close();fallo(error||t.error||new Error('Configuración no guardada.'));};
+        const r=a.get('preferencias');
+        r.onsuccess=()=>{try{resultado=validarConfiguraciones(cambiar(r.result?.valor||configuracionDefecto()));a.put({id:'preferencias',valor:resultado});}catch(e){error=e;t.abort();}};
+      }catch(e){error=e;if(t)try{t.abort();}catch(_){bd.close();fallo(e);}else{bd.close();fallo(e);}}
     });
   },
 

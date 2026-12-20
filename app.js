@@ -1,5 +1,5 @@
-// NEMEA v1.25 — Récords de ejercicios y disciplinas
-window.NEMEA_BUILD='1.25';
+// NEMEA v1.26 — Copias y exportaciones
+window.NEMEA_BUILD='1.26';
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)

@@ -1,5 +1,5 @@
 // NEMEA v1.9 - Recordatorio de copia de seguridad
-// Guarda su configuración en el propio dispositivo (localStorage). No usa la base de datos ni la nube.
+// v1.26: configuración en IndexedDB, incluida en la copia completa. Sin nube.
 // Importante: una web no puede avisar a una hora exacta con la app cerrada.
 // Por eso, si el recordatorio ha vencido y no has exportado, el aviso sale la próxima vez que abras la app.
 
@@ -50,15 +50,15 @@ function pendienteRecordatorio(c, ultimaCopia, ahora) {
 (function () {
   if (typeof document === 'undefined' || !document.getElementById('modal-recordatorio')) return;
   const $r = id => document.getElementById(id);
-  const CLAVE = 'nemea-recordatorio', CLAVE_COPIA = 'nemea-ultima-copia', CLAVE_OCULTO = 'nemea-aviso-oculto';
-  const POR_DEFECTO = { activo: false, modo: 'semanal', diaSemana: 6, diaMes: 1, hora: '10:00', activadoEn: 0, notificadoT: 0 };
-
-  function leer() {
-    try { return Object.assign({}, POR_DEFECTO, JSON.parse(localStorage.getItem(CLAVE) || '{}')); }
-    catch (e) { return Object.assign({}, POR_DEFECTO); }
+  const CLAVE_OCULTO='nemea-aviso-oculto';
+  let preferencias=configuracionDefecto();
+  let listo=false, revisando=false;
+  async function recargar(){preferencias=await BD.leerConfiguraciones();listo=true;}
+  function leer(){return {...preferencias.recordatorio};}
+  async function guardar(c){
+    preferencias=await BD.actualizarConfiguraciones(v=>({...v,recordatorio:{...v.recordatorio,...c}}));
   }
-  function guardar(c) { try { localStorage.setItem(CLAVE, JSON.stringify(c)); } catch (e) {} }
-  function ultimaCopia() { return Number(localStorage.getItem(CLAVE_COPIA) || 0); }
+  function ultimaCopia(){return preferencias.ultimaCopia;}
   function fechaHora(ms) {
     const d = new Date(ms);
     return NOMBRES_DIA_SEMANA[d.getDay()] + ' ' + d.toLocaleDateString('es-ES') + ' a las ' +
@@ -66,10 +66,14 @@ function pendienteRecordatorio(c, ultimaCopia, ahora) {
   }
 
   // Se llama desde datos.js cuando se exporta la copia JSON
-  window.copiaExportada = function () {
-    try { localStorage.setItem(CLAVE_COPIA, String(Date.now())); } catch (e) {}
-    revisar();
-    pintarModal();
+  window.copiaExportada=async function(fecha){
+    preferencias=await BD.actualizarConfiguraciones(v=>({...v,ultimaCopia:Math.max(v.ultimaCopia,fecha)}));
+    pintarModal();await revisar();
+  };
+  window.actualizarRecordatorioDesdeBD=async function(){
+    await recargar();
+    try{sessionStorage.removeItem(CLAVE_OCULTO);}catch(_){}
+    pintarModal();await revisar();
   };
 
   // Rellena los desplegables
@@ -105,7 +109,7 @@ function pendienteRecordatorio(c, ultimaCopia, ahora) {
     const lc = ultimaCopia();
     $r('rc-info').textContent =
       (c.activo ? 'Próximo aviso: ' + fechaHora(proximaOcurrenciaRecordatorio(c, Date.now())) + '.\n' : 'El recordatorio está apagado.\n') +
-      (lc ? 'Última copia JSON exportada desde esta versión: ' + fechaHora(lc) + '.' : 'Todavía no has exportado ninguna copia JSON desde esta versión.') +
+      (lc ? 'Última copia JSON registrada: ' + fechaHora(lc) + '.' : 'Todavía no hay ninguna copia JSON registrada.') +
       '\n' + estadoNotificaciones();
     pintarBotonCabecera();
   }
@@ -118,25 +122,25 @@ function pendienteRecordatorio(c, ultimaCopia, ahora) {
     return c;
   }
 
-  $r('btn-recordatorio').onclick = () => { $r('rc-mensaje').textContent = ''; pintarModal(); $r('modal-recordatorio').classList.remove('oculto'); };
+  $r('btn-recordatorio').onclick = async () => { try{await recargar();$r('rc-mensaje').textContent='';pintarModal();$r('modal-recordatorio').classList.remove('oculto');}catch(e){alert('No se pudo leer la configuración del recordatorio.');} };
   $r('rc-cerrar').onclick = () => $r('modal-recordatorio').classList.add('oculto');
   $r('rc-modo').onchange = () => {
     $r('rc-fila-semana').style.display = $r('rc-modo').value === 'semanal' ? '' : 'none';
     $r('rc-fila-mes').style.display = $r('rc-modo').value === 'mensual' ? '' : 'none';
   };
-  $r('rc-activar').onclick = () => {
+  $r('rc-activar').onclick = async () => {
     const c = leerFormulario();
     c.activo = !leer().activo;
     c.activadoEn = Date.now();
-    guardar(c);
+    try{await guardar(c);}catch(e){$r('rc-mensaje').textContent='No se pudo guardar la configuración.';return;}
     if (c.activo) pedirPermiso();
     $r('rc-mensaje').textContent = c.activo ? 'Recordatorio activado y guardado.' : 'Recordatorio apagado.';
     pintarModal(); revisar();
   };
-  $r('rc-guardar').onclick = () => {
+  $r('rc-guardar').onclick = async () => {
     const c = leerFormulario();
     c.activadoEn = Date.now();       // al cambiar la configuración no saltan avisos de fechas anteriores
-    guardar(c);
+    try{await guardar(c);}catch(e){$r('rc-mensaje').textContent='No se pudo guardar la configuración.';return;}
     if (c.activo) pedirPermiso();
     $r('rc-mensaje').textContent = 'Configuración guardada.';
     pintarModal(); revisar();
@@ -152,7 +156,7 @@ function pendienteRecordatorio(c, ultimaCopia, ahora) {
     const lc = ultimaCopia();
     $r('aviso-copia-texto').textContent = (prueba ? '(Prueba) ' : '') +
       '🔔 Recordatorio: toca hacer la copia de seguridad (JSON). ' +
-      (lc ? 'Última copia: ' + new Date(lc).toLocaleDateString('es-ES') + '.' : 'Aún no has exportado ninguna desde esta versión.');
+      (lc ? 'Última copia: ' + new Date(lc).toLocaleDateString('es-ES') + '.' : 'Aún no hay ninguna copia registrada.');
     $r('aviso-copia').classList.remove('oculto');
   }
   function ocultarAviso() { $r('aviso-copia').classList.add('oculto'); }
@@ -178,22 +182,31 @@ function pendienteRecordatorio(c, ultimaCopia, ahora) {
   }
 
   // Comprueba si hay un recordatorio vencido sin atender
-  function revisar() {
-    const c = leer();
-    const t = pendienteRecordatorio(c, ultimaCopia(), Date.now());
-    if (!t) { ocultarAviso(); return; }
-    let oculto = '';
-    try { oculto = sessionStorage.getItem(CLAVE_OCULTO) || ''; } catch (e) {}
-    if (oculto !== String(t)) mostrarAviso(false); else ocultarAviso();
-    if (c.notificadoT !== t) {       // la notificación del sistema sale una sola vez por vencimiento
-      c.notificadoT = t;
-      guardar(c);
-      avisoSistema(false);
-    }
+  async function revisar() {
+    if(revisando||!listo)return;
+    revisando=true;
+    try{
+      await recargar();
+      pintarBotonCabecera();
+      const c=leer(),t=pendienteRecordatorio(c,ultimaCopia(),Date.now());
+      if(!t){ocultarAviso();return;}
+      let oculto='';try{oculto=sessionStorage.getItem(CLAVE_OCULTO)||'';}catch(e){}
+      if(oculto!==String(t))mostrarAviso(false);else ocultarAviso();
+      if(c.notificadoT!==t){
+        let avisar=false;
+        preferencias=await BD.actualizarConfiguraciones(v=>{
+          if(pendienteRecordatorio(v.recordatorio,v.ultimaCopia,Date.now())===t&&v.recordatorio.notificadoT!==t){
+            avisar=true;return {...v,recordatorio:{...v.recordatorio,notificadoT:t}};
+          }
+          return v;
+        });
+        if(avisar)avisoSistema(false);
+      }
+    }catch(e){console.warn('No se pudo consultar el recordatorio.',e);}
+    finally{revisando=false;}
   }
 
-  pintarBotonCabecera();
-  revisar();
+  recargar().then(()=>{pintarBotonCabecera();revisar();}).catch(e=>console.warn('No se pudo leer el recordatorio.',e));
   setInterval(revisar, 30000);       // con la app abierta, mira cada 30 segundos
   document.addEventListener('visibilitychange', () => { if (!document.hidden) revisar(); });
 })();

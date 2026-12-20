@@ -228,3 +228,10 @@ button:focus-visible,summary:focus-visible{outline:2px solid #f2f2f3;outline-off
 .ses-records-panel summary{cursor:pointer;color:#fb923c;padding:4px 0}
 #ses-mensaje.record{white-space:pre-line;border-left-color:#fb923c}
 @media(max-width:350px){.record-sesion-lista{grid-template-columns:1fr}}
+
+/* v1.26 — filtros opcionales independientes para las exportaciones CSV */
+.csv-filtro{margin:8px 0 12px}
+.csv-filtro summary{cursor:pointer;font-weight:650;line-height:1.4;padding:6px 0}
+.csv-filtro[open] summary{margin-bottom:10px}
+.csv-filtro label{margin-bottom:9px}
+.csv-filtro .boton{margin-top:5px}

@@ -14,7 +14,7 @@ function descargar(nombre, contenido, tipo) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
-$('btn-datos').onclick = () => { mensaje(''); $('modal-datos').classList.remove('oculto'); };
+$('btn-datos').onclick = () => { mensaje(''); $('modal-datos').classList.remove('oculto'); prepararFiltrosCSV().catch(()=>mensaje('No se pudieron cargar las opciones de filtro CSV.',true)); };
 $('btn-cerrar-datos').onclick = () => $('modal-datos').classList.add('oculto');
 
 // ---------- JSON ----------
@@ -27,10 +27,13 @@ const textoCopia = v => typeof v === 'string';
 function validarCopia(datos) {
   function exigir(condicion, detalle) { if (!condicion) throw new Error(detalle); }
   exigir(objetoCopia(datos) && datos.app === 'APP GYM', 'El archivo no pertenece a NEMEA / APP GYM.');
-  exigir(Number.isInteger(datos.formato) && datos.formato >= 1 && datos.formato <= 12,
+  exigir(Number.isInteger(datos.formato) && datos.formato >= 1 && datos.formato <= 13,
     'Formato de copia desconocido o no compatible con esta versión.');
   const antiguo = datos.formato < 7;
   const avisos = [];
+  const traeConfig=Object.hasOwn(datos,'configuraciones');
+  if(datos.formato>=13||traeConfig)validarConfiguraciones(datos.configuraciones);
+  else avisos.push('Esta copia no incluye configuración: se conservará el recordatorio y la fecha de la última copia de este dispositivo.');
   if(datos.formato<11 && !Object.hasOwn(datos,'sesiones')) {datos.sesiones=[];avisos.push('Esta copia es anterior a las sesiones de resistencia; se restaurará sin sesiones.');}
   if(datos.formato<12&&!Object.hasOwn(datos,'documentos')){datos.documentos=[];avisos.push('Esta copia es anterior a los PDF adjuntos; se restaurará sin documentos.');}
   for (const n of ['ejercicios', 'registros', 'planes', 'sesiones','documentos']) {
@@ -122,7 +125,7 @@ function validarCopia(datos) {
   if(migrada.cambio.length) avisos.push('Se adaptarán '+migrada.cambio.length+' fichas a la clasificación nueva, sin cambiar sus históricos.');
   if(migrada.cambioPlanes.length) avisos.push('Se adaptarán '+migrada.cambioPlanes.length+' planes a bloques, conservando el orden.');
   validarEnlacesPdf(migrada.copia.planes,new Set(datos.documentos.map(d=>d.id)));
-  return { copia:{...migrada.copia,sesiones:datos.sesiones,documentos:datos.documentos}, avisos };
+  return { copia:{...migrada.copia,sesiones:datos.sesiones,documentos:datos.documentos,...(traeConfig?{configuraciones:datos.configuraciones}:{})}, avisos };
 }
 
 async function validarCopiaCompleta(datos){
@@ -133,14 +136,19 @@ $('btn-exp-json').onclick = async () => {
   if(importandoJSON)return;
   $('btn-exp-json').disabled=true;$('btn-imp-json').disabled=true;
   try {
-    const { ejercicios: ej, registros: reg, planes: pl, sesiones: ses, documentos: docs } = await BD.leerCopia();
+    const { ejercicios: ej, registros: reg, planes: pl, sesiones: ses, documentos: docs, configuraciones } = await BD.leerCopia();
     validarEnlacesPdf(pl,new Set(docs.map(d=>d.id)));
-    // Si la migración no pudo completarse, exportar la base heredada con su formato original.
-    const formato=docs.length || ses.length || (pl.every(p=>p.versionPlan===1)&&ej.every(e=>Object.hasOwn(e,'clasificacionNemea')))?12:ej.every(e=>Object.hasOwn(e,'clasificacionNemea'))?8:7;
-    const copia = { app: 'APP GYM', formato, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl, sesiones: ses, documentos: await datosDocumentosJson(docs) };
-    descargar('nemea-copia-' + fechaHoy() + '.json', JSON.stringify(copia, null, 2), 'application/json');
-    if (typeof window.copiaExportada === 'function') window.copiaExportada();
-    mensaje('Copia exportada: ' + ej.length + ' ejercicios, ' + reg.length + ' series, ' + ses.length + ' sesiones, ' + pl.length + ' entrenamientos y ' + docs.length + ' PDF.\nBusca el archivo en Descargas.');
+    const fecha=Date.now();
+    const migrada=pl.every(p=>p.versionPlan===1)&&ej.every(e=>Object.hasOwn(e,'clasificacionNemea'));
+    const formato=migrada?13:ej.every(e=>Object.hasOwn(e,'clasificacionNemea'))?8:7;
+    const copia={app:'APP GYM',formato,fecha:new Date(fecha).toISOString(),ejercicios:ej,registros:reg,planes:pl,sesiones:ses,documentos:await datosDocumentosJson(docs),configuraciones:{...configuraciones,ultimaCopia:fecha}};
+    // Garantizar que la copia completa puede validarse antes de ofrecerla.
+    validarCopia(copia);
+    descargar('nemea-copia-'+fechaHoy()+'.json',JSON.stringify(copia,null,2),'application/json');
+    let advertencia=migrada?'':'\nSe conserva el formato deportivo anterior porque la migración no está completa.';
+    try{if(typeof window.copiaExportada==='function')await window.copiaExportada(fecha);}
+    catch(e){advertencia+='\nEl archivo se generó, pero no se pudo actualizar la fecha del recordatorio.';}
+    mensaje('Copia exportada: '+ej.length+' ejercicios, '+reg.length+' series, '+ses.length+' sesiones, '+pl.length+' entrenamientos, '+docs.length+' PDF y configuración.\nBusca el archivo en Descargas y comprueba que se guardó.'+advertencia);
   } catch (e) { mensaje('No se pudo exportar la copia. '+(e?.message||'Comprueba el almacenamiento y vuelve a intentarlo.'), true); }
   finally{$('btn-exp-json').disabled=false;$('btn-imp-json').disabled=false;}
 };
@@ -162,7 +170,7 @@ $('archivo-json').onchange = async ev => {
     const { copia, avisos } = await validarCopiaCompleta(datos);
     const resumen = c => c.ejercicios.length + ' ejercicios, ' + c.registros.length + ' series, ' + c.sesiones.length + ' sesiones y ' + c.planes.length + ' entrenamientos y ' + c.documentos.length + ' PDF';
     const actual = await BD.leerCopia();
-    const ok = confirm('ATENCIÓN: esta copia REEMPLAZARÁ todos los datos deportivos de este dispositivo. No los combina.\n\nActuales: ' +
+    const ok = confirm('ATENCIÓN: esta copia REEMPLAZARÁ todos los datos deportivos de este dispositivo. No los combina. ' + (Object.hasOwn(copia,'configuraciones')?'También reemplazará la configuración del recordatorio.':'Conservará tu configuración actual.') + '\n\nActuales: ' +
       resumen(actual) + '.\nSe restaurarán: ' + resumen(copia) + '.\n\n' +
       (avisos.length ? avisos.join('\n') + '\n\n' : '') +
       'Asegúrate de haber exportado una copia reciente y cerrado las otras ventanas de NEMEA.\n¿Continuar?');
@@ -170,11 +178,13 @@ $('archivo-json').onchange = async ev => {
     await BD.restaurarCopia(copia);
     restaurada = true;
     // Cerrar fichas antiguas para impedir guardar datos de antes de la restauración.
-    ['modal', 'modal-plan-form', 'modal-plan', 'modal-dia', 'modal-ejercicio', 'modal-resistencia', 'modal-documentos','modal-acceso'].forEach(id => $(id).classList.add('oculto'));
+    ['modal', 'modal-plan-form', 'modal-plan', 'modal-dia', 'modal-ejercicio', 'modal-resistencia', 'modal-documentos','modal-acceso','modal-recordatorio'].forEach(id => $(id).classList.add('oculto'));
     editandoId = ejercicioAbierto = editandoRegistroId = planAbierto = planEditando = diaAbierto = null;
     ejercicioDesdeDia = false; contextoRegistro=null; cerrarDisciplina(); destinoDocumentos=null;
     diasForm = [];
+    await actualizarRecordatorioDesdeBD();
     await cargar(true);
+    await prepararFiltrosCSV();
     const activa = document.querySelector('.pestana.activa');
     if (activa && activa.dataset.vista === 'vista-records') activa.click();
     mensaje('Copia importada: ' + resumen(copia) + '.');
@@ -190,27 +200,79 @@ $('archivo-json').onchange = async ev => {
 // ---------- CSV ----------
 function celdaCSV(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
 
+// Filtros independientes por exportación, no afectan a JSON ni a la importación.
+const CSV_SIN='__sin_valor_nemea__';
+const csvValor=v=>v===null||v===undefined||v===''?CSV_SIN:String(v);
+const camposCsv={
+  cat:[['ejercicio','Ejercicio'],['bloque','Capacidad'],['tipo','Tipo'],['subtipo','Subtipo']],
+  reg:[['ejercicio','Ejercicio'],['bloque','Capacidad de ejecución'],['tipo','Tipo de entrenamiento'],['subtipo','Subtipo'],['serie','Tipo de serie']],
+  ses:[['disciplina','Disciplina'],['tipo','Tipo'],['subtipo','Subtipo']]
+};
+function valoresCsv(k,r){
+  if(k==='cat'){const c=clasificacionDe(r);return {ejercicio:r.id,bloque:c.bloque,tipo:c.tipo,subtipo:c.subtipo};}
+  if(k==='reg'){const c=r.clasificacionEjecucion;return {ejercicio:r.ejercicioId,bloque:c?.bloque,tipo:c?.tipo,subtipo:c?.subtipo,serie:r.tipo};}
+  return {disciplina:r.disciplina,tipo:r.tipo,subtipo:r.subtipo};
+}
+function pintarFiltrosCSV(k,filas,nombres){
+  const zona=$('csv-filtros-'+k),prev=Object.fromEntries([...zona.querySelectorAll('input,select')].map(e=>[e.id,e.value]));
+  zona.textContent='';
+  if(k!=='cat')for(const [campo,nombre] of [['desde','Desde'],['hasta','Hasta']]){
+    const label=crear('label','',nombre),el=document.createElement('input');el.type='date';el.id='csv-'+k+'-'+campo;el.value=prev[el.id]||'';label.append(el);zona.append(label);
+  }
+  for(const [campo,nombre] of camposCsv[k]){
+    const label=crear('label','',nombre),el=document.createElement('select');el.id='csv-'+k+'-'+campo;
+    el.add(new Option('Todos',''));
+    const vals=[...new Set(filas.map(r=>csvValor(valoresCsv(k,r)[campo])))];
+    const txt=v=>v===CSV_SIN?'Sin valor registrado':campo==='ejercicio'?(nombres.get(Number(v))||'Ejercicio '+v):v;
+    vals.sort((a,b)=>txt(a).localeCompare(txt(b),'es')).forEach(v=>el.add(new Option(txt(v),v)));
+    if(prev[el.id]&&vals.includes(prev[el.id]))el.value=prev[el.id];
+    label.append(el);zona.append(label);
+  }
+}
+async function prepararFiltrosCSV(){
+  const [ej,reg,ses]=await Promise.all([BD.todos(),BD.todosRegistros(),BD.todasSesiones()]);
+  const nombres=new Map(ej.map(e=>[e.id,e.nombre]));
+  pintarFiltrosCSV('cat',ej,nombres);pintarFiltrosCSV('reg',reg,nombres);pintarFiltrosCSV('ses',ses,nombres);
+}
+for(const k of Object.keys(camposCsv))$('csv-limpiar-'+k).onclick=()=>{$('csv-filtros-'+k).querySelectorAll('select,input').forEach(e=>e.value='');};
+function filtrarCSV(k,filas){
+  const zona=$('csv-filtros-'+k);
+  const desde=$('csv-'+k+'-desde')?.value||'',hasta=$('csv-'+k+'-hasta')?.value||'';
+  if(desde&&hasta&&desde>hasta)throw new Error('La fecha inicial no puede ser posterior a la final.');
+  return filas.filter(r=>{
+    const v=valoresCsv(k,r);
+    return (!desde||r.fecha>=desde)&&(!hasta||r.fecha<=hasta)&&camposCsv[k].every(([campo])=>{
+      const elegido=$('csv-'+k+'-'+campo)?.value||'';
+      return !elegido||csvValor(v[campo])===elegido;
+    });
+  });
+}
+function etiquetaCSV(k){return [...$('csv-filtros-'+k).querySelectorAll('input,select')].some(e=>e.value)?' (filtrado)':'';}
+
 $('btn-exp-csv').onclick = async () => {
-  const lista = (await BD.todos()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  try{
+  const lista = filtrarCSV('cat',await BD.todos()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  if(!lista.length){mensaje('No hay ejercicios con los filtros seleccionados.',true);return;}
   const filas = [['nombre','familia','grupo','carga','notas','bloque','tipo','subtipo','pendiente','motivo','origen_catalogo']];
   lista.forEach(e => {
     const c=clasificacionDe(e);
     filas.push([e.nombre,e.familia,e.grupo,e.carga||'',e.notas||'',c.bloque||'',c.tipo||'',c.subtipo||'',c.pendiente?'1':'0',c.motivo||'',e.origenCatalogo||'']);
   });
   descargar('nemea-ejercicios-' + fechaHoy() + '.csv', '\ufeff' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
-  mensaje('CSV de ejercicios exportado: ' + lista.length + ' ejercicios.');
+  mensaje('CSV de ejercicios exportado'+etiquetaCSV('cat')+': ' + lista.length + ' ejercicios.');
+  }catch(e){mensaje(e.message||'No se pudo exportar el catálogo.',true);}
 };
 
 $('btn-exp-csv-registros').onclick = async () => {
   const ej = await BD.todos();
-  const reg = (await BD.todosRegistros()).sort((a, b) => b.fecha.localeCompare(a.fecha) || a.serie - b.serie);
-  if (!reg.length) { mensaje('Todavía no hay registros para exportar.', true); return; }
+  let reg;try{reg=filtrarCSV('reg',await BD.todosRegistros()).sort((a, b) => b.fecha.localeCompare(a.fecha) || a.serie - b.serie);}catch(e){mensaje(e.message,true);return;}
+  if (!reg.length) { mensaje('No hay series con los filtros seleccionados.', true); return; }
   const nombres = new Map(ej.map(e => [e.id, e.nombre]));
   const vacio = v => (v === null || v === undefined ? '' : v);
   const filas = [['fecha', 'ejercicio', 'serie', 'peso_kg', 'repeticiones', 'segundos', 'tipo_serie', 'notas', 'repeticiones_texto','metros','bloque_ejecucion','tipo_entrenamiento','subtipo_entrenamiento']];
   reg.forEach(r => filas.push([r.fecha, nombres.get(r.ejercicioId) || 'Ejercicio borrado', r.serie, vacio(r.peso), vacio(r.reps), vacio(r.segundos), r.tipo||'', r.notas || '', r.repsTexto || '', vacio(r.metros), r.clasificacionEjecucion?.bloque||'',r.clasificacionEjecucion?.tipo||'',r.clasificacionEjecucion?.subtipo||'']));
   descargar('nemea-registros-' + fechaHoy() + '.csv', '\ufeff' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
-  mensaje('CSV de registros exportado: ' + reg.length + ' series.');
+  mensaje('CSV de registros exportado'+etiquetaCSV('reg')+': ' + reg.length + ' series.');
 };
 
 // Sesiones: columnas con unidades explícitas; ritmos en segundos por km o 100 m,
@@ -224,8 +286,8 @@ function exportarCsvSesiones(lista) {
   descargar('nemea-sesiones-'+fechaHoy()+'.csv','\ufeff'+filas.map(f=>f.map(celdaCSV).join(';')).join('\r\n'),'text/csv;charset=utf-8');
 }
 $('btn-exp-csv-sesiones').onclick=async()=>{
-  try{const lista=await BD.todasSesiones();if(!lista.length){mensaje('Todavía no hay sesiones para exportar.',true);return;}exportarCsvSesiones(lista);mensaje('CSV de sesiones exportado: '+lista.length+' sesiones.');}
-  catch(e){mensaje('No se pudieron exportar las sesiones.',true);}
+  try{const lista=filtrarCSV('ses',await BD.todasSesiones());if(!lista.length){mensaje('No hay sesiones con los filtros seleccionados.',true);return;}exportarCsvSesiones(lista);mensaje('CSV de sesiones exportado'+etiquetaCSV('ses')+': '+lista.length+' sesiones.');}
+  catch(e){mensaje(e.message||'No se pudieron exportar las sesiones.',true);}
 };
 function leerCSV(texto) {
   texto = texto.replace(/^\ufeff/, '');
@@ -244,6 +306,7 @@ function leerCSV(texto) {
       fila.push(campo); filas.push(fila); fila = []; campo = '';
     } else campo += c;
   }
+  if(entre)throw new Error('CSV con comillas sin cerrar.');
   if (campo !== '' || fila.length) { fila.push(campo); filas.push(fila); }
   return filas.filter(f => f.some(x => x.trim() !== ''));
 }
@@ -253,6 +316,7 @@ $('archivo-csv').onchange = async ev => {
   const archivo = ev.target.files[0];
   ev.target.value = '';
   if (!archivo) return;
+  let importado=false;
   try {
     const filas = leerCSV(await archivo.text());
     if (filas.length < 2) throw new Error('vacío');
@@ -296,10 +360,12 @@ $('archivo-csv').onchange = async ev => {
     const ok = confirm('Se van a AÑADIR ' + nuevos.length + ' ejercicios nuevos (no se borra nada).\nRepetidos que se saltan: ' + repetidos + '.\nFilas no válidas: ' + invalidos + '.\n\n¿Continuar?');
     if (!ok) { mensaje('Importación cancelada. No se ha cambiado nada.'); return; }
     await BD.anadirVarios(nuevos);
+    importado=true;
     await cargar();
+    await prepararFiltrosCSV();
     mensaje('CSV importado.\nAñadidos: ' + nuevos.length + '\nRepetidos (saltados): ' + repetidos + '\nNo válidos: ' + invalidos);
   } catch (e) {
-    mensaje('El CSV no es válido. Usa nombre, grupo, carga, notas y, para el catálogo nuevo, bloque, tipo y subtipo. Se admite también la columna familia antigua. No se ha cambiado nada.', true);
+    mensaje(importado?'Los ejercicios se añadieron, pero no se pudo actualizar la pantalla. Cierra y vuelve a abrir NEMEA.':'El CSV no es válido. Usa nombre, grupo, carga, notas y, para el catálogo nuevo, bloque, tipo y subtipo. Se admite también la columna familia antigua. No se ha cambiado nada.', true);
   }
 };
 
