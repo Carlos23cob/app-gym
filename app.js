@@ -1,5 +1,5 @@
-// NEMEA v1.23 — Inicio y navegación
-window.NEMEA_BUILD='1.23';
+// NEMEA v1.24 — Estadísticas de planificación
+window.NEMEA_BUILD='1.24';
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
@@ -368,86 +368,117 @@ $('formulario-plan').addEventListener('submit', async ev => {
   }
 });
 
-// ---------- Radar del plan ----------
-// Cuenta los ejercicios del plan: cada aparición en un día cuenta una vez
+// ---------- Estadísticas de planificación v1.24 ----------
+// Lectura exclusivamente del plan y catálogo. Los bloques son la fuente de verdad.
+// No cuentan registros, series, sesiones, notas ni documentos.
 function calcularEstadisticasPlan(plan) {
-  const conteo = {};
-  CATEGORIAS.forEach(c => { conteo[c] = 0; });
-  let sinCategoria = 0, movilidad = 0, flexibilidad = 0;
-  plan.semanas.forEach(sem => sem.dias.forEach(dia => aparicionesDia(dia).forEach(({b,a}) => {
-    const ej = ejercicioPorId(a.ejercicioId);
-    if (!ej) return;
-    const fam = familiaDe(ej);
-    if (fam === 'Movilidad') movilidad++;
-    else if (fam === 'Flexibilidad') flexibilidad++;
-    else {
-      const cat = NEMEA_MODELO.categoriaActual(a);
-      if (b.bloque==='Fuerza') {if (CATEGORIAS.includes(cat)) conteo[cat]++; else sinCategoria++;}
+  const definiciones=NEMEA_MODELO.clasificaciones;
+  const bloques=Object.fromEntries(CAPACIDADES.map(b=>[b,{
+    total:0,sinTipo:0,tipos:Object.fromEntries(Object.entries(definiciones[b].tipos).map(([t,subs])=>[t,{
+      total:0,sinSubtipo:0,subtipos:Object.fromEntries(subs.map(s=>[s,0]))
+    }]))
+  }]));
+  let total=0,sinBloque=0;
+  for(const sem of plan.semanas) for(const dia of sem.dias) for(const b of dia.bloques||[]) for(const a of b.apariciones){
+    total++;
+    if(!Object.hasOwn(bloques,b.bloque)){sinBloque++;continue;}
+    const datos=bloques[b.bloque];datos.total++;
+    let tipo=null,subtipo=null;
+    if(b.bloque==='Resistencia'){
+      if(definiciones.Resistencia.disciplinas.includes(a.disciplina)){tipo=a.tipoObjetivo;subtipo=a.subtipoObjetivo;}
+    }else{
+      const ej=ejercicioPorId(a.ejercicioId),c=ej?clasificacionDe(ej):null;
+      // Una ficha reclasificada no cambia silenciosamente la capacidad planificada.
+      if(c?.bloque===b.bloque){
+        if(b.bloque==='Fuerza')tipo=a.tipoObjetivo;
+        else {tipo=c.tipo;subtipo=c.subtipo;}
+      }
     }
-  })));
-  const total = CATEGORIAS.reduce((t, c) => t + conteo[c], 0);
-  return { conteo, total, sinCategoria, movilidad, flexibilidad };
+    if(!Object.hasOwn(datos.tipos,tipo)){datos.sinTipo++;continue;}
+    const t=datos.tipos[tipo];t.total++;
+    if(Object.keys(t.subtipos).length){
+      if(Object.hasOwn(t.subtipos,subtipo))t.subtipos[subtipo]++;
+      else t.sinSubtipo++;
+    }
+  }
+  return {total,sinBloque,bloques,conteo:Object.fromEntries(CAPACIDADES.map(b=>[b,bloques[b].total]))};
 }
-
+function porcentajePlan(n,total){return total?n*100/total:0;}
+function textoPorcentajePlan(n,total){return porcentajePlan(n,total).toLocaleString('es-ES',{maximumFractionDigits:1})+' %';}
+// Tipos y subtipos son niveles de una misma clasificación, no sumandos independientes.
+function filasDistribucionPlan(b){
+  const filas=[];
+  for(const [tipo,t] of Object.entries(b.tipos)){
+    filas.push({nombre:tipo,n:t.total,nivel:0});
+    for(const [sub,n] of Object.entries(t.subtipos))filas.push({nombre:sub,n,nivel:1});
+    if(t.sinSubtipo)filas.push({nombre:'Subtipo pendiente',n:t.sinSubtipo,nivel:1,pendiente:true});
+  }
+  if(b.sinTipo)filas.push({nombre:'Tipo u objetivo pendiente',n:b.sinTipo,nivel:0,pendiente:true});
+  return filas;
+}
 const NS_SVG = 'http://www.w3.org/2000/svg';
 function elSvg(tag, atributos) {
   const el = document.createElementNS(NS_SVG, tag);
   Object.keys(atributos || {}).forEach(k => el.setAttribute(k, atributos[k]));
   return el;
 }
-
-// Dibuja el pentágono de fondo y el polígono relleno encima. La escala llega hasta el grupo con más ejercicios.
+// Como en v1.15, la escala exterior corresponde a la capacidad de mayor recuento.
+// Los porcentajes de las tablas conservan el denominador real, no el máximo del radar.
+const ETIQUETAS_RADAR_PLAN=[['Fuerza'],['Resistencia'],['Coordinación','y agilidad'],['Flexibilidad','y movilidad'],['Velocidad','y potencia']];
 function dibujarRadar(est) {
-  const n = CATEGORIAS.length;
-  const cx = 180, cy = 160, R = 105;
-  const maximo = Math.max(1, ...CATEGORIAS.map(c => est.conteo[c]));
-  const punto = (i, radio) => {
-    const ang = -Math.PI / 2 + i * 2 * Math.PI / n;
-    return [cx + radio * Math.cos(ang), cy + radio * Math.sin(ang)];
-  };
-  const puntos = radio => CATEGORIAS.map((c, i) => punto(i, radio).map(v => v.toFixed(1)).join(',')).join(' ');
-
-  const svg = elSvg('svg', { viewBox: '0 0 360 330', class: 'radar', role: 'img', 'aria-label': 'Radar de categorías del plan' });
-  for (let nivel = 1; nivel <= 4; nivel++) {
-    svg.appendChild(elSvg('polygon', { points: puntos(R * nivel / 4), fill: 'none', stroke: '#3a3a40', 'stroke-width': '1' }));
+  const cx=180,cy=130,R=75,n=CAPACIDADES.length;
+  const maximo=Math.max(1,...CAPACIDADES.map(c=>est.conteo[c]));
+  const punto=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/n;return [cx+r*Math.cos(a),cy+r*Math.sin(a)];};
+  const puntos=r=>CAPACIDADES.map((_,i)=>punto(i,r).map(v=>v.toFixed(1)).join(',')).join(' ');
+  const svg=elSvg('svg',{viewBox:'0 0 360 258',class:'radar radar-plan',role:'img','aria-label':'Radar de planificación de las cinco capacidades. El eje exterior representa la capacidad más frecuente. Los datos exactos están debajo.'});
+  for(let i=1;i<=4;i++)svg.append(elSvg('polygon',{points:puntos(R*i/4),fill:'none',stroke:'#3a3a40','stroke-width':'1'}));
+  CAPACIDADES.forEach((_,i)=>{const [x,y]=punto(i,R);svg.append(elSvg('line',{x1:cx,y1:cy,x2:x,y2:y,stroke:'#3a3a40'}));});
+  if(est.total>est.sinBloque){
+    svg.append(elSvg('polygon',{class:'radar-datos',points:CAPACIDADES.map((c,i)=>punto(i,R*est.conteo[c]/maximo).map(v=>v.toFixed(1)).join(',')).join(' '),fill:'rgba(239,68,68,0.35)',stroke:'#ef4444','stroke-width':'2'}));
+    CAPACIDADES.forEach((c,i)=>{if(est.conteo[c]){const [x,y]=punto(i,R*est.conteo[c]/maximo);svg.append(elSvg('circle',{cx:x,cy:y,r:3,fill:'#ef4444'}));}});
   }
-  CATEGORIAS.forEach((c, i) => {
-    const [x, y] = punto(i, R);
-    svg.appendChild(elSvg('line', { x1: cx, y1: cy, x2: x.toFixed(1), y2: y.toFixed(1), stroke: '#3a3a40', 'stroke-width': '1' }));
-  });
-  if (est.total > 0) {
-    const datos = CATEGORIAS.map((c, i) => punto(i, R * est.conteo[c] / maximo).map(v => v.toFixed(1)).join(',')).join(' ');
-    svg.appendChild(elSvg('polygon', { points: datos, fill: 'rgba(239,68,68,0.35)', stroke: '#ef4444', 'stroke-width': '2' }));
-  }
-  CATEGORIAS.forEach((c, i) => {
-    const [x, y] = punto(i, R + 22);
-    const ancla = x < cx - 8 ? 'end' : (x > cx + 8 ? 'start' : 'middle');
-    const t = elSvg('text', { x: x.toFixed(1), y: (y + 4).toFixed(1), 'text-anchor': ancla, fill: '#f2f2f3', 'font-size': '12' });
-    t.textContent = c + ' (' + est.conteo[c] + ')';
-    svg.appendChild(t);
+  const pos=[[180,36,'middle'],[263,105,'start'],[232,218,'start'],[128,218,'end'],[97,99,'end']];
+  ETIQUETAS_RADAR_PLAN.forEach((lineas,i)=>{
+    const [x,y,ancla]=pos[i],t=elSvg('text',{x,y,'text-anchor':ancla,fill:'#f2f2f3','font-size':'15.5','font-weight':'600'});
+    lineas.forEach((l,j)=>{const s=elSvg('tspan',{x,dy:j===0?0:16});s.textContent=l;t.append(s);});svg.append(t);
   });
   return svg;
 }
-
+function filaEstadisticaPlan(nombre,n,total,color,nivel=0,pendiente=false){
+  const fila=crear('div','plan-stat-fila'+(nivel?' plan-stat-sub':'')+(pendiente?' plan-stat-pendiente':''));
+  fila.dataset.nombre=nombre;fila.dataset.cantidad=n;
+  fila.style.setProperty('--stat-color',color);
+  const linea=crear('div','plan-stat-linea');
+  linea.append(crear('span','plan-stat-nombre',nombre),crear('span','plan-stat-numero',n+' · '+textoPorcentajePlan(n,total)));
+  const pista=crear('div','plan-stat-pista'),barra=crear('span','plan-stat-barra');
+  pista.setAttribute('aria-hidden','true');barra.style.width=porcentajePlan(n,total)+'%';pista.append(barra);
+  fila.append(linea,pista);return fila;
+}
 function pintarEstadisticas() {
-  const zona = $('estadisticas-plan');
-  zona.textContent = '';
-  if (!planAbierto) return;
-  const est = calcularEstadisticasPlan(planAbierto);
-  zona.appendChild(crear('p', 'ultimo-titulo', 'Estadísticas del plan'));
-  zona.appendChild(crear('p', 'ej-notas', 'Radar heredado de fuerza por categoría, sumando todos los días del plan.'));
-  zona.appendChild(dibujarRadar(est));
-  if (est.total === 0) {
-    zona.appendChild(crear('p', 'suave', 'Elige el objetivo de los ejercicios de fuerza dentro de sus bloques para ver el radar.'));
+  const zona=$('estadisticas-plan');zona.textContent='';
+  if(!planAbierto)return;
+  const est=calcularEstadisticasPlan(planAbierto);
+  zona.append(crear('h4','plan-stat-titulo','Estadísticas del plan'),
+    crear('p','suave','Distribución de '+est.total+' apariciones planificadas. No mide la condición física, el tiempo ni la carga.'),
+    dibujarRadar(est));
+  if(!est.total)zona.append(crear('p','suave','El plan todavía no tiene ejercicios ni disciplinas.'));
+  else if(est.total===est.sinBloque)zona.append(crear('p','suave','No hay apariciones con capacidad identificada para dibujar el radar.'));
+  else zona.append(crear('p','suave plan-stat-escala','Radar relativo a la capacidad más frecuente. Los porcentajes reales aparecen abajo.'));
+  const general=crear('div','plan-stat-general');
+  CAPACIDADES.forEach(c=>general.append(filaEstadisticaPlan(c,est.conteo[c],est.total,ACENTOS_CAPACIDAD[c])));
+  if(est.sinBloque)general.append(filaEstadisticaPlan('Capacidad pendiente de clasificar',est.sinBloque,est.total,'#9a9aa2',0,true));
+  zona.append(general,crear('h4','plan-stat-titulo','Distribución por capacidad'),
+    crear('p','suave','Despliega cada capacidad. Los tipos y subtipos usan como base el total de esa capacidad; los subtipos forman parte de su tipo.'));
+  for(const c of CAPACIDADES){
+    const b=est.bloques[c],detalle=crear('details','plan-stat-detalle');detalle.dataset.capacidad=c;
+    detalle.style.setProperty('--stat-color',ACENTOS_CAPACIDAD[c]);
+    const resumen=crear('summary','plan-stat-resumen');resumen.append(crear('span','',c),crear('span','plan-stat-numero',b.total+' apar.'));
+    detalle.append(resumen);
+    if(!b.total)detalle.append(crear('p','suave','Sin apariciones en esta capacidad.'));
+    filasDistribucionPlan(b).forEach(f=>detalle.append(filaEstadisticaPlan(f.nombre,f.n,b.total,f.pendiente?'#9a9aa2':ACENTOS_CAPACIDAD[c],f.nivel,f.pendiente)));
+    zona.append(detalle);
   }
-  CATEGORIAS.forEach(c => {
-    const pct = est.total ? Math.round(est.conteo[c] * 100 / est.total) : 0;
-    zona.appendChild(crear('p', 'fila-estadistica', c + ': ' + est.conteo[c] + ' ejercicio(s) · ' + pct + ' %'));
-  });
-  if (est.sinCategoria > 0) {
-    zona.appendChild(crear('p', 'suave', 'Sin categoría (no cuentan en el radar): ' + est.sinCategoria));
-  }
-  zona.appendChild(crear('p', 'fila-estadistica', 'Movilidad: ' + est.movilidad + ' ejercicio(s) · Flexibilidad: ' + est.flexibilidad + ' ejercicio(s)'));
+  zona.append(crear('p','suave plan-stat-escala','Porcentajes redondeados a un decimal; por redondeo las sumas pueden variar ligeramente.'));
 }
 
 // ---------- Ver un plan ----------
@@ -1339,31 +1370,49 @@ function crearPdfPlan(plan) {
     });
   });
 
-  const est = calcularEstadisticasPlan(plan);
-  const lineasResumen = CATEGORIAS.map(c => c + ': ' + est.conteo[c] + ' ejercicio(s) · ' + (est.total ? Math.round(est.conteo[c] * 100 / est.total) : 0) + ' %');
-  if (est.sinCategoria > 0) lineasResumen.push('Sin categoría (no cuentan en el radar): ' + est.sinCategoria);
-  lineasResumen.push('Movilidad: ' + est.movilidad + ' ejercicio(s) · Flexibilidad: ' + est.flexibilidad + ' ejercicio(s)');
-  const alturaRadar = 250;
-  const HR = 14 + 18 + 16 + alturaRadar + lineasResumen.length * 15 + 10;
-  asegura(HR + 10);
-  caja(M, y, CW, HR, COL.tarjeta, COL.borde, 10);
-  texto('Resumen del plan', M + 14, y + 25, 13, true, COL.acento);
-  texto('Radar heredado de fuerza por categoría, sumando todos los días del plan.', M + 14, y + 40, 9, false, COL.gris);
-  const cx = PW / 2, cy = y + 48 + alturaRadar / 2, R = 85, n = CATEGORIAS.length;
-  const maximo = Math.max(1, ...CATEGORIAS.map(c => est.conteo[c]));
-  const punto = (i, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
-  for (let nivel = 1; nivel <= 4; nivel++) poligono(CATEGORIAS.map((c, i) => punto(i, R * nivel / 4)), null, COL.rejilla);
-  CATEGORIAS.forEach((c, i) => { const p = punto(i, R); linea(cx, cy, p[0], p[1], COL.rejilla, 0.8); });
-  if (est.total > 0) poligono(CATEGORIAS.map((c, i) => punto(i, R * est.conteo[c] / maximo)), COL.radar, COL.acento);
-  CATEGORIAS.forEach((c, i) => {
-    const p = punto(i, R + 14);
-    const t = pdfCodifica(c + ' (' + est.conteo[c] + ')');
-    const w = pdfAncho(t, false, 9);
-    const x = p[0] < cx - 8 ? p[0] - w : (p[0] > cx + 8 ? p[0] : p[0] - w / 2);
-    texto(t, x, p[1] + 3, 9, false, COL.texto);
+  const est=calcularEstadisticasPlan(plan);
+  // Resumen y radar en una página; las distribuciones posteriores se paginan por filas.
+  asegura(450);
+  texto('Estadísticas de planificación',M,y+16,15,true,COL.acento);y+=25;
+  texto('Total: '+est.total+' apariciones planificadas. No mide carga ni condición física.',M,y+10,10,false,COL.gris);y+=20;
+  const cx=PW/2,cy=y+118,R=82,n=CAPACIDADES.length;
+  const maximo=Math.max(1,...CAPACIDADES.map(c=>est.conteo[c]));
+  const punto=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/n;return [cx+r*Math.cos(a),cy+r*Math.sin(a)];};
+  for(let nivel=1;nivel<=4;nivel++)poligono(CAPACIDADES.map((_,i)=>punto(i,R*nivel/4)),null,COL.rejilla);
+  CAPACIDADES.forEach((_,i)=>{const p=punto(i,R);linea(cx,cy,p[0],p[1],COL.rejilla,.8);});
+  if(est.total>est.sinBloque)poligono(CAPACIDADES.map((c,i)=>punto(i,R*est.conteo[c]/maximo)),COL.radar,COL.acento);
+  const pos=[[cx,cy-101,'middle'],[cx+94,cy-30,'start'],[cx+62,cy+87,'start'],[cx-62,cy+87,'end'],[cx-94,cy-30,'end']];
+  ETIQUETAS_RADAR_PLAN.forEach((ls,i)=>{
+    const [x,base,ancla]=pos[i];ls.forEach((l,j)=>{const w=pdfAncho(l,true,10);texto(l,x-(ancla==='end'?w:ancla==='middle'?w/2:0),base+j*13,10,true,COL.texto);});
   });
-  lineasResumen.forEach((l, i) => texto(l, M + 14, y + 48 + alturaRadar + 12 + i * 15, 10, false, i < CATEGORIAS.length ? COL.texto : COL.gris));
-  y += HR + 10;
+  y+=240;
+  texto(!est.total?'Plan vacío.':est.total===est.sinBloque?'Sin capacidad identificada.':'Radar relativo a la capacidad más frecuente. Porcentajes reales abajo.',M,y+10,9,false,COL.gris);y+=20;
+  function filaPlanPdf(nombre,n,total,color,nivel=0){
+    asegura(30);
+    const x=M+(nivel?14:0),W=CW-(nivel?14:0),valor=n+' · '+textoPorcentajePlan(n,total);
+    texto(nombre.replaceAll('→',' a '),x,y+11,nivel?9:10,!nivel,COL.texto);
+    texto(valor,M+CW-pdfAncho(valor,true,10),y+11,10,true,COL.texto);
+    caja(x,y+16,W,4,COL.borde,null,2);
+    const ancho=W*porcentajePlan(n,total)/100;if(ancho>0)caja(x,y+16,ancho,4,color,null,Math.min(2,ancho/2));
+    y+=27;
+  }
+  for(const c of CAPACIDADES)filaPlanPdf(c,est.conteo[c],est.total,ACENTOS_CAPACIDAD[c]);
+  if(est.sinBloque)filaPlanPdf('Capacidad pendiente de clasificar',est.sinBloque,est.total,COL.gris);
+  y+=12;
+  asegura(66);texto('Distribución por tipos y subtipos',M,y+14,13,true,COL.acento);y+=23;
+  texto('Porcentajes respecto al total de cada capacidad. Los subtipos forman parte de su tipo.',M,y+10,9,false,COL.gris);y+=24;
+  for(const c of CAPACIDADES){
+    const b=est.bloques[c],filas=filasDistribucionPlan(b);
+    asegura(57);
+    const cabecera=()=>{texto(c+' · '+b.total+' apariciones',M,y+13,11,true,ACENTOS_CAPACIDAD[c]);y+=24;};
+    cabecera();
+    for(const fila of filas){
+      if(y+30>PH-M){nuevaPagina();cabecera();}
+      filaPlanPdf(fila.nombre,fila.n,b.total,fila.pendiente?COL.gris:ACENTOS_CAPACIDAD[c],fila.nivel);
+    }
+    y+=10;
+  }
+  asegura(20);texto('Porcentajes redondeados a un decimal.',M,y+10,9,false,COL.gris);
   return terminar(plan.nombre);
 }
 

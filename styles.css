@@ -193,3 +193,24 @@ button:focus-visible,summary:focus-visible{outline:2px solid #f2f2f3;outline-off
 @media(max-width:390px){.cabecera{padding:10px 8px}.cabecera h1{font-size:1.12rem;gap:4px}.cabecera .boton-cabecera{font-size:.8rem;padding:0 7px}.contenido{padding-left:12px;padding-right:12px}.modal{padding:10px}.formulario{padding:14px}.acciones .boton{padding:0 12px}}
 #acceso-ambito-label[hidden]{display:none}
 @media(max-width:345px){.pestana{font-size:9px;letter-spacing:-.15px}}
+
+/* v1.24 — distribución de la planificación */
+#estadisticas-plan{scroll-margin-top:12px;padding:14px}
+.plan-stat-titulo{font-size:1.04rem;line-height:1.3;margin:0 0 10px}
+.plan-stat-general{margin:12px 0 24px}
+.radar-plan{max-width:440px;background:#0b0b0c;border:1px solid var(--borde);border-radius:12px}
+.plan-stat-escala{font-size:.79rem;line-height:1.4}
+.plan-stat-fila{margin:10px 0 13px}
+.plan-stat-linea{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:.9rem;line-height:1.35}
+.plan-stat-nombre{min-width:0;font-weight:600;overflow-wrap:anywhere}
+.plan-stat-numero{flex-shrink:0;white-space:nowrap;font-size:.83rem;color:#d6d6d9;font-variant-numeric:tabular-nums}
+.plan-stat-pista{height:5px;border-radius:4px;background:#2c2c31;margin-top:6px;overflow:hidden}
+.plan-stat-barra{display:block;height:100%;border-radius:4px;background:var(--stat-color)}
+.plan-stat-detalle{border:1px solid var(--borde);border-left:3px solid var(--stat-color);border-radius:10px;padding:0 10px;margin:9px 0;background:#161618}
+.plan-stat-resumen{cursor:pointer;min-height:48px;padding:12px 0;color:var(--stat-color);line-height:1.4;font-weight:650}
+.plan-stat-resumen span:first-child{margin-left:3px}
+.plan-stat-resumen .plan-stat-numero{float:right;margin-left:5px;font-weight:400}
+.plan-stat-sub{margin-left:12px;border-left:1px solid #44444a;padding-left:9px}
+.plan-stat-sub .plan-stat-nombre{font-weight:400;color:#d5d5d9;font-size:.83rem}
+.plan-stat-pendiente .plan-stat-nombre{color:#b1b1b8}
+@media(max-width:390px){#estadisticas-plan{padding:10px}.plan-stat-linea{font-size:.82rem;gap:4px}.plan-stat-numero{font-size:.77rem}.plan-stat-resumen{font-size:.87rem}.plan-stat-sub{margin-left:5px;padding-left:6px}}
