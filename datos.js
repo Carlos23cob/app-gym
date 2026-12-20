@@ -170,7 +170,7 @@ $('archivo-json').onchange = async ev => {
     await BD.restaurarCopia(copia);
     restaurada = true;
     // Cerrar fichas antiguas para impedir guardar datos de antes de la restauración.
-    ['modal', 'modal-plan-form', 'modal-plan', 'modal-dia', 'modal-ejercicio', 'modal-resistencia', 'modal-documentos'].forEach(id => $(id).classList.add('oculto'));
+    ['modal', 'modal-plan-form', 'modal-plan', 'modal-dia', 'modal-ejercicio', 'modal-resistencia', 'modal-documentos','modal-acceso'].forEach(id => $(id).classList.add('oculto'));
     editandoId = ejercicioAbierto = editandoRegistroId = planAbierto = planEditando = diaAbierto = null;
     ejercicioDesdeDia = false; contextoRegistro=null; cerrarDisciplina(); destinoDocumentos=null;
     diasForm = [];

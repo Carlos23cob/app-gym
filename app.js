@@ -1,5 +1,5 @@
-// NEMEA v1.22 — Documentos PDF adjuntos
-window.NEMEA_BUILD='1.22';
+// NEMEA v1.23 — Inicio y navegación
+window.NEMEA_BUILD='1.23';
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
@@ -53,10 +53,11 @@ let diasForm = [];
 const pestanas = document.querySelectorAll('.pestana');
 const vistas = document.querySelectorAll('.vista');
 pestanas.forEach(p => p.addEventListener('click', () => {
-  pestanas.forEach(x => x.classList.remove('activa'));
+  pestanas.forEach(x => {x.classList.remove('activa');x.removeAttribute('aria-current');});
   vistas.forEach(v => v.classList.remove('activa'));
-  p.classList.add('activa');
+  p.classList.add('activa');p.setAttribute('aria-current','page');
   $(p.dataset.vista).classList.add('activa');
+  window.scrollTo(0,0);
 }));
 
 function actualizaRed() {
@@ -183,14 +184,14 @@ function pintarLista() {
   const disciplinas=(!bloque || bloque==='Resistencia') && !grupo && !carga && !tipo && !subtipo
     ? NEMEA_MODELO.clasificaciones.Resistencia.disciplinas.filter(n=>quitaTildes(n).includes(texto)) : [];
   disciplinas.forEach(nombre=>{
-    const t=crear('div','tarjeta');
+    const t=crear('div','tarjeta tarjeta-capacidad');aplicarAcento(t,'Resistencia');
     t.append(crear('p','ej-nombre',nombre),etiquetas([['Resistencia',true]]),
       crear('p','suave','Historial y registro de sesiones'));
     const ac=crear('div','acciones'); ac.append(boton('Abrir','principal resistencia-boton',()=>abrirDisciplina(nombre)));t.appendChild(ac);
     lista.appendChild(t);
   });
   visibles.forEach(e=>{
-    const t=crear('div','tarjeta'); t.appendChild(crear('p','ej-nombre',e.nombre));
+    const t=crear('div','tarjeta tarjeta-capacidad');aplicarAcento(t,clasificacionDe(e).bloque); t.appendChild(crear('p','ej-nombre',e.nombre));
     const et=etiquetasClasificacion(e).map((v,i)=>[v,i===0]);
     if(e.grupo)et.push([e.grupo,false]); if(e.carga)et.push([e.carga,false]);
     t.appendChild(etiquetas(et));
@@ -203,6 +204,7 @@ function pintarLista() {
 }
 function ajustarFormularioFamilia(tipoElegido,subtipoElegido) {
   const bloque=$('f-familia').value;
+  aplicarAcento($('modal'),bloque);
   const resistencia=bloque==='Resistencia';
   $('f-resistencia-aviso').hidden=!resistencia;
   $('f-guardar').disabled=resistencia;
@@ -286,10 +288,10 @@ function pintarPlanes() {
     const t = crear('div', 'tarjeta');
     t.appendChild(crear('p', 'ej-nombre', p.nombre));
     t.appendChild(etiquetas([
-      [tipoPlanDe(p), true],
       [p.semanas.length + (p.semanas.length === 1 ? ' semana' : ' semanas'), false],
       [totalDias(p) + (totalDias(p) === 1 ? ' día' : ' días'), false]
     ]));
+    t.appendChild(indicadoresCapacidades([...new Set(p.semanas.flatMap(s=>s.dias.flatMap(d=>(d.bloques||[]).map(b=>b.bloque||SIN_CLASIFICAR))))]));
     if (p.notas) t.appendChild(crear('p', 'ej-notas', p.notas));
     const ac = crear('div', 'acciones');
     ac.append(boton('Abrir', 'principal', () => abrirPlan(p)));
@@ -453,7 +455,7 @@ function abrirPlan(p) {
   if(p.versionPlan!==1){alert('No se pudo adaptar este plan. Exporta una copia JSON antes de continuar.');return;}
   planAbierto = p;
   pintarPlan();
-  $('modal-plan').classList.remove('oculto');
+  $('modal-plan').classList.remove('oculto');$('modal-plan').scrollTop=0;
 }
 
 function pintarPlan() {
@@ -487,7 +489,7 @@ function pintarPlan() {
       sel.onchange = async () => { planAbierto.semanas[s].dias[d].tipo = sel.value; await guardarPlanActual(false); };
       t.appendChild(sel);
       if (dia.notas) t.appendChild(crear('p', 'nota-dia', 'Nota: ' + dia.notas));
-      t.appendChild(etiquetas((dia.bloques||[]).map(b=>[b.bloque||SIN_CLASIFICAR,true])));
+      t.appendChild(indicadoresCapacidades((dia.bloques||[]).map(b=>b.bloque||SIN_CLASIFICAR)));
       t.appendChild(crear('p', 'ej-notas', aparicionesDia(dia).length
         ? nombresDia(dia).join(' · ')
         : 'Sin ejercicios todavía.'));
@@ -546,7 +548,7 @@ function abrirDia(s, d) {
   $('info-dia').textContent = planAbierto.nombre + ' · ' + diaActual().tipo;
   $('dia-notas').value = diaActual().notas || '';
   pintarEjerciciosDia();
-  $('modal-dia').classList.remove('oculto');
+  $('modal-dia').classList.remove('oculto');$('modal-dia').scrollTop=0;
 }
 
 $('dia-notas').addEventListener('change', async () => {
@@ -592,9 +594,9 @@ function pintarEjerciciosDia() {
   bloques.forEach((b,bi)=>{
     const tarjeta=crear('details','tarjeta-interna bloque-dia');
     tarjeta.open=true;
-    tarjeta.style.borderLeft='4px solid '+(colores[b.bloque]||'#888');
+    aplicarAcento(tarjeta,b.bloque);
     const resumen=crear('summary','ultimo-titulo',b.bloque||SIN_CLASIFICAR);
-    const titulo=()=>{resumen.textContent=(bi+1)+'. '+(b.bloque||SIN_CLASIFICAR)+(b.nombre?' · '+b.nombre:'')+' · '+b.apariciones.length+' elemento(s)';};titulo();
+    const titulo=()=>{resumen.textContent='';const cab=crear('span','bloque-cabecera');cab.append(iconoCapacidad(b.bloque),crear('span','', (b.bloque||SIN_CLASIFICAR)+(b.nombre?' · '+b.nombre:'')));resumen.append(cab,crear('span','bloque-meta',b.apariciones.length+' elemento(s)'));};titulo();
     tarjeta.appendChild(resumen);
     for(const [k,label] of [['nombre','Nombre del bloque (opcional)'],['notas','Notas del bloque (opcional)']]){
       const l=crear('label','',label), input=document.createElement(k==='nombre'?'input':'textarea');
@@ -963,7 +965,7 @@ function abrirEjercicio(ej, desdeDia, aparicion=null) {
   $('registro-pendiente').hidden=!!contextoRegistro.bloque;
   $('titulo-registro').hidden=!contextoRegistro.bloque;
   $('formulario-registro').hidden=!contextoRegistro.bloque;
-  $('modal-ejercicio').classList.remove('oculto');
+  $('modal-ejercicio').classList.remove('oculto');$('modal-ejercicio').scrollTop=0;
 }
 
 $('btn-cerrar-ejercicio').onclick = () => {

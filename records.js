@@ -106,7 +106,7 @@ function textoRecordSuperado(antes, despues, grupo) {
         grupoActual = ej.grupo;
         zona.appendChild(crear('h3', 'titulo-semana', grupoActual));
       }
-      const t = crear('div', 'tarjeta');
+      const t = crear('div', 'tarjeta tarjeta-capacidad');aplicarAcento(t,clasificacionDe(ej).bloque);
       t.appendChild(crear('p', 'ej-nombre', ej.nombre));
       lineasRecord(rec).forEach(l => t.appendChild(crear('p', 'serie-linea', l)));
       const ac = crear('div', 'acciones');

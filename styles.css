@@ -143,3 +143,53 @@ textarea.nota-plan{min-height:60px;margin-bottom:10px;font-size:.95rem}
 #docs-lista .acciones{flex-wrap:wrap}
 #docs-lista .ej-nombre{overflow-wrap:anywhere}
 .boton.pdf-nombre{border:0;background:transparent;padding:4px;text-align:left;overflow-wrap:anywhere;white-space:normal;text-decoration:underline}
+
+/* v1.23: inicio, navegación y acentos de capacidad */
+.cabecera{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;padding:12px 12px}
+.cabecera h1{grid-column:2;grid-row:1;justify-self:center;gap:7px}
+.cabecera .boton-cabecera{position:static;transform:none;grid-row:1;grid-column:3;justify-self:end;padding:0 10px;white-space:nowrap}
+.cabecera .boton-cabecera.izq{grid-column:1;justify-self:start}
+.contenido{max-width:860px;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+.icono-nemea{width:24px;height:24px;flex-shrink:0;display:inline-block;vertical-align:middle}
+.navegacion{justify-content:center;gap:0}
+.pestana{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;max-width:160px;min-height:70px;font-size:clamp(10px,2.7vw,13px);padding:4px 1px}
+.pestana-inicio .icono-nemea{width:33px;height:33px;padding:5px;border-radius:10px;background:#28282c}
+.pestana-inicio.activa .icono-nemea{background:#39191d}
+.inicio-intro{margin:8px 0 24px}
+.inicio-intro h2{font-size:1.75rem;margin:0 0 4px;line-height:1.15;letter-spacing:-.03em}
+.inicio-intro p{margin:0;color:var(--gris);font-size:.92rem}
+.inicio-distribucion{display:grid;gap:22px;align-items:start}
+.inicio-seccion{font-size:.9rem;font-weight:650;color:#dadade;margin:0 0 10px}
+.inicio-capacidades{display:grid;gap:8px}
+.capacidad-tarjeta,.atajo,.acceso-item{font-family:inherit;text-align:left;background:var(--tarjeta);color:var(--texto);border:1px solid var(--borde);border-radius:13px;cursor:pointer}
+.capacidad-tarjeta{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 12px;border-left:3px solid var(--capacidad)}
+.capacidad-icono{width:40px;height:40px;display:grid;place-items:center;flex-shrink:0;color:var(--capacidad);background:color-mix(in srgb,var(--capacidad) 12%,#151517);border-radius:10px}
+.capacidad-nombre{flex:1;font-size:1rem;font-weight:650;line-height:1.25}
+.capacidad-tarjeta>.icono-nemea,.acceso-item>.icono-nemea{width:18px;height:18px;color:var(--gris)}
+.inicio-atajos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.atajo{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:9px;min-height:85px;padding:12px;font-size:.95rem;font-weight:600;line-height:1.25}
+.atajo>.icono-nemea{color:var(--acento);width:23px;height:23px}
+.capacidad-tarjeta:hover,.atajo:hover,.acceso-item:hover{background:#1d1d20;border-color:#494950}
+button:focus-visible,summary:focus-visible{outline:2px solid #f2f2f3;outline-offset:3px}
+.tarjeta-capacidad{border-left:3px solid var(--capacidad)}
+.tarjeta-capacidad .etiqueta.acento{color:var(--capacidad)}
+.indicadores-capacidades{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 10px}
+.indicador-capacidad{display:inline-flex;align-items:center;gap:5px;color:var(--capacidad);border:1px solid color-mix(in srgb,var(--capacidad) 33%,#222226);background:#101012;border-radius:8px;padding:5px 8px;font-size:.78rem;line-height:1.25}
+.indicador-capacidad svg{width:16px;height:16px}
+.bloque-dia{border-left:3px solid var(--capacidad)}
+.bloque-dia>summary{color:var(--capacidad)}
+.bloque-cabecera{display:inline-flex;align-items:center;gap:6px;max-width:90%;vertical-align:middle;overflow-wrap:anywhere}
+.bloque-cabecera svg{width:21px;height:21px}
+.bloque-meta{display:block;color:var(--gris);font-size:.84rem;margin:3px 0 0 23px;font-weight:400}
+.acciones{flex-wrap:wrap}
+.acciones .boton{min-width:0;overflow-wrap:anywhere}
+.formulario{min-width:0;overflow-wrap:anywhere}
+#modal-acceso{z-index:40}
+#acceso-lista{display:grid;gap:8px;margin:12px 0}
+.acceso-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;min-height:56px;width:100%}
+.acceso-texto{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.datos-seccion{border-top:1px solid var(--borde);padding-top:14px;color:#e5e5e7}
+@media(min-width:740px){.inicio-distribucion{grid-template-columns:1fr 1fr;gap:26px}.capacidad-tarjeta{min-height:69px}.atajo{min-height:88px}.contenido{padding-top:24px}}
+@media(max-width:390px){.cabecera{padding:10px 8px}.cabecera h1{font-size:1.12rem;gap:4px}.cabecera .boton-cabecera{font-size:.8rem;padding:0 7px}.contenido{padding-left:12px;padding-right:12px}.modal{padding:10px}.formulario{padding:14px}.acciones .boton{padding:0 12px}}
+#acceso-ambito-label[hidden]{display:none}
+@media(max-width:345px){.pestana{font-size:9px;letter-spacing:-.15px}}

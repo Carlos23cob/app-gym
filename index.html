@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.webp">
 <link rel="apple-touch-icon" href="icon-192.webp">
-<link rel="stylesheet" href="styles.css?v=122">
+<link rel="stylesheet" href="styles.css?v=123">
 </head>
 <body>
 <header class="cabecera">
@@ -24,9 +24,33 @@
   </div>
 </div>
 <main class="contenido">
-  <section id="vista-entrenamientos" class="vista activa">
-    <h2>Entrenamientos</h2>
-    <button id="btn-documentos" class="boton ancho">Documentos PDF</button>
+  <section id="vista-inicio" class="vista activa" aria-labelledby="inicio-titulo">
+    <div class="inicio-intro">
+      <h2 id="inicio-titulo">Inicio</h2>
+      <p class="suave">Registro integral del entrenamiento físico</p>
+    </div>
+    <div class="inicio-distribucion">
+      <div>
+        <h3 class="inicio-seccion">Capacidades físicas</h3>
+        <div id="inicio-capacidades" class="inicio-capacidades"></div>
+      </div>
+      <div>
+        <h3 class="inicio-seccion">Accesos rápidos</h3>
+        <div id="inicio-atajos" class="inicio-atajos">
+          <button type="button" class="atajo" id="inicio-planes" data-icono="planes"><span>Planes</span></button>
+          <button type="button" class="atajo" id="inicio-ejercicios" data-icono="ejercicios"><span>Ejercicios</span></button>
+          <button type="button" class="atajo" id="inicio-estadisticas" data-icono="estadisticas"><span>Estadísticas</span></button>
+          <button type="button" class="atajo" id="inicio-records" data-icono="records"><span>Récords</span></button>
+          <button type="button" class="atajo" id="btn-documentos" data-icono="documentos"><span>Documentos PDF</span></button>
+          <button type="button" class="atajo" id="inicio-historial" data-icono="historial"><span>Historial</span></button>
+          <button type="button" class="atajo" id="inicio-temporizador" data-icono="temporizador"><span>Temporizador</span></button>
+          <button type="button" class="atajo" id="inicio-copias" data-icono="copias"><span>Copias de seguridad</span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="vista-entrenamientos" class="vista">
+    <h2>Planes</h2>
     <button id="btn-nuevo-plan" class="boton principal">+ Nuevo entrenamiento</button>
     <div id="lista-planes"></div>
   </section>
@@ -65,22 +89,23 @@
     <h2>Récords</h2>
     <p class="suave">Peso máximo y mejor serie (peso × repeticiones) de cada ejercicio, separados por tipo de serie. Calentamiento y aproximación no cuentan.</p>
     <div class="filtros">
-      <select id="rec-tipo"></select>
-      <select id="rec-grupo"></select>
+      <select id="rec-tipo" aria-label="Tipo de serie"></select>
+      <select id="rec-grupo" aria-label="Grupo muscular o zona"></select>
     </div>
     <div id="lista-records"></div>
   </section>
 
   <p class="version" id="estado-red"></p>
-  <p class="version" id="version-nemea">NEMEA v1.22 · Documentos PDF</p>
+  <p class="version" id="version-nemea">NEMEA v1.23 · Inicio y navegación</p>
   <p id="aviso-version" class="mensaje error" hidden></p>
 </main>
 
-<nav class="navegacion">
-  <button class="pestana activa" data-vista="vista-entrenamientos">Entrenamientos</button>
-  <button class="pestana" data-vista="vista-ejercicios">Ejercicios</button>
-  <button class="pestana" data-vista="vista-temporizador">Temporizador</button>
-  <button class="pestana" data-vista="vista-records">Récords</button>
+<nav class="navegacion" aria-label="Navegación principal">
+  <button type="button" class="pestana" data-vista="vista-entrenamientos" data-icono="planes"><span>Planes</span></button>
+  <button type="button" class="pestana" data-vista="vista-ejercicios" data-icono="ejercicios"><span>Ejercicios</span></button>
+  <button type="button" class="pestana pestana-inicio activa" data-vista="vista-inicio" data-icono="inicio" aria-current="page"><span>Inicio</span></button>
+  <button type="button" class="pestana" data-vista="vista-temporizador" data-icono="temporizador"><span>Temporizador</span></button>
+  <button type="button" class="pestana" data-vista="vista-records" data-icono="records"><span>Récords</span></button>
 </nav>
 
 <!-- Formulario de ejercicio -->
@@ -226,9 +251,9 @@
         <button type="submit" id="btn-guardar-registro" class="boton principal">Guardar serie</button>
       </div>
     </form>
-    <h4>Estadísticas</h4>
+    <h4 id="titulo-estadisticas-ejercicio">Estadísticas</h4>
     <div id="estadisticas-ejercicio" class="tarjeta-interna"></div>
-    <h4>Historial</h4>
+    <h4 id="titulo-historial-ejercicio">Historial</h4>
     <div id="historial-registros"></div>
     <button id="btn-pdf-ejercicio" class="boton principal ancho">Exportar PDF del ejercicio</button>
     <p id="mensaje-pdf-ejercicio" class="mensaje"></p>
@@ -271,7 +296,7 @@
       <button id="ses-guardar" type="submit" class="boton principal ancho resistencia-boton">Guardar sesión</button>
       <button id="ses-cancelar" type="button" class="boton ancho" hidden>Cancelar edición</button>
     </form>
-    <h4>Historial de sesiones</h4>
+    <h4 id="titulo-historial-sesion">Historial de sesiones</h4>
     <div class="mediciones-serie">
       <label>Tipo<select id="ses-filtro-tipo"></select></label>
       <label>Subtipo<select id="ses-filtro-subtipo"></select></label>
@@ -326,20 +351,37 @@
   </div>
 </div>
 
+<!-- Acceso directo a las estadísticas y los historiales existentes -->
+<div id="modal-acceso" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="acceso-titulo">
+  <div class="formulario">
+    <h3 id="acceso-titulo">Seleccionar</h3>
+    <label id="acceso-ambito-label">Consultar
+      <select id="acceso-ambito"><option value="planes">Planes</option><option value="ejercicios">Ejercicios</option></select>
+    </label>
+    <label>Buscar<input type="search" id="acceso-buscar" placeholder="Nombre"></label>
+    <div id="acceso-lista"></div>
+    <button type="button" id="acceso-cerrar" class="boton ancho">Cerrar</button>
+  </div>
+</div>
+
 <!-- Ventana de datos -->
 <div id="modal-datos" class="modal oculto">
   <div class="formulario">
     <h3>Datos y copias</h3>
+    <h4 class="datos-seccion">Copia de seguridad · JSON</h4>
     <p class="suave">Copia de seguridad completa: ejercicios, series, sesiones, entrenamientos y PDF adjuntos</p>
     <button id="btn-exp-json" class="boton principal ancho">Exportar copia JSON</button>
     <button id="btn-imp-json" class="boton ancho">Importar copia JSON</button>
+    <button id="datos-recordatorio" class="boton ancho" type="button">Configurar recordatorio</button>
+    <h4 class="datos-seccion">Exportaciones e importación · CSV</h4>
     <p class="suave">Ejercicios para Excel o Google Sheets</p>
     <button id="btn-exp-csv" class="boton ancho">Exportar CSV de ejercicios</button>
     <button id="btn-imp-csv" class="boton ancho">Importar CSV de ejercicios</button>
     <p class="suave">Todas las series para Excel o Google Sheets</p>
     <button id="btn-exp-csv-registros" class="boton ancho">Exportar CSV de registros</button>
     <button id="btn-exp-csv-sesiones" class="boton ancho">Exportar CSV de sesiones de resistencia</button>
-    <p class="suave">Documento para leer o imprimir</p>
+    <h4 class="datos-seccion">Informes · PDF</h4>
+    <p class="suave">Catálogo para leer o imprimir</p>
     <button id="btn-exp-pdf" class="boton ancho">Exportar PDF</button>
     <p id="mensaje-datos" class="mensaje"></p>
     <button id="btn-cerrar-datos" class="boton ancho">Cerrar</button>
@@ -350,23 +392,24 @@
 
 <div id="zona-impresion"></div>
 
-<script src="modelo.js?v=122"></script>
-<script src="db.js?v=122"></script>
-<script src="app-v122.js?v=122"></script>
-<script src="resistencia.js?v=122"></script>
-<script src="documentos.js?v=122"></script>
-<script src="datos.js?v=122"></script>
-<script src="temporizador.js?v=122"></script>
-<script src="records.js?v=122"></script>
-<script src="recordatorio.js?v=122"></script>
+<script src="modelo.js?v=123"></script>
+<script src="db.js?v=123"></script>
+<script src="app-v123.js?v=123"></script>
+<script src="resistencia.js?v=123"></script>
+<script src="documentos.js?v=123"></script>
+<script src="datos.js?v=123"></script>
+<script src="temporizador.js?v=123"></script>
+<script src="navegacion.js?v=123"></script>
+<script src="records.js?v=123"></script>
+<script src="recordatorio.js?v=123"></script>
 <script>
   // No dar por actualizada una página si el código cargado no corresponde a esta entrega.
   (function(){
     const esperadas=['Fuerza','Resistencia','Coordinación y agilidad','Flexibilidad y movilidad','Velocidad y potencia'];
     const filtro=document.getElementById('filtro-familia');
     const valores=Array.from(filtro.options,o=>o.value);
-    const correctos=window.NEMEA_BUILD==='1.22' && esperadas.every(v=>valores.includes(v) && Array.from(document.getElementById("p-tipo").options,o=>o.value).includes(v)) &&
-      typeof BD!=='undefined' && typeof BD.migrarCatalogo==='function' && typeof contextoDeRegistro==='function' && !!document.getElementById('r-metros') && typeof abrirDisciplina==='function' && typeof BD.todasSesiones==='function' && typeof BD.cambiarDocumentos==='function' && typeof pintarAdjuntos==='function';
+    const correctos=window.NEMEA_BUILD==='1.23' && esperadas.every(v=>valores.includes(v) && Array.from(document.getElementById("p-tipo").options,o=>o.value).includes(v)) &&
+      typeof BD!=='undefined' && typeof BD.migrarCatalogo==='function' && typeof contextoDeRegistro==='function' && !!document.getElementById('r-metros') && typeof abrirDisciplina==='function' && typeof BD.todasSesiones==='function' && typeof BD.cambiarDocumentos==='function' && typeof pintarAdjuntos==='function' && typeof abrirAcceso==='function' && document.querySelectorAll('.pestana').length===5;
     if(!correctos){
       document.getElementById('version-nemea').textContent='Actualización incompleta';
       const aviso=document.getElementById('aviso-version');
