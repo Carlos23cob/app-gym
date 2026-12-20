@@ -54,7 +54,7 @@ function formatoRitmoSesion(n) {
   return String(min).padStart(2,'0')+':'+entero.padStart(2,'0')+(decimal?'.'+decimal:'');
 }
 let disciplinaAbierta=null, sesionPlan=null, sesionesFicha=[], sesionEditando=null, sesionOcupada=false;
-function mensajeSesion(t,error=false){$('ses-mensaje').textContent=t;$('ses-mensaje').className='mensaje'+(error?' error':'');}
+function mensajeSesion(t,error=false,record=false){$('ses-mensaje').textContent=t;$('ses-mensaje').className='mensaje'+(error?' error':record?' record':'');}
 function rellenarTiposSesion(filtro=false, tipo='',subtipo='') {
   const elTipo=$(filtro?'ses-filtro-tipo':'ses-tipo'), elSub=$(filtro?'ses-filtro-subtipo':'ses-subtipo');
   rellenar(elTipo,Object.keys(RESISTENCIA.tipos),filtro?'Todos los tipos':'Selecciona tipo');
@@ -97,7 +97,7 @@ async function abrirDisciplina(d,tipo=null,subtipo=null,desdePlan=false){
     disciplinaAbierta=d;sesionPlan=NEMEA_MODELO.validarDisciplina(d,tipo,subtipo)?{tipo,subtipo}:null;
     $('ses-titulo').textContent=d;$('ses-contexto').textContent='Resistencia'+(desdePlan&&planAbierto?' · '+planAbierto.nombre+' · '+etiquetaDia():'');
     ajustarUnidadesSesion();nuevaSesion();rellenarTiposSesion(true);$('ses-desde').value='';$('ses-hasta').value='';
-    mensajeSesion('');pintarHistorialSesiones();$('ses-cerrar').textContent=desdePlan?'Volver al día':'Cerrar';
+    mensajeSesion('');$('ses-records-panel').open=false;pintarHistorialSesiones();$('ses-cerrar').textContent=desdePlan?'Volver al día':'Cerrar';
     $('modal-resistencia').classList.remove('oculto');$('modal-resistencia').scrollTop=0;
   }catch(e){alert('No se pudieron abrir las sesiones. Vuelve a intentarlo.');}
   finally{sesionOcupada=false;}
@@ -136,6 +136,7 @@ function textoSesion(s){
   return campos.join(' · ')||'Sin mediciones registradas.';
 }
 function pintarHistorialSesiones(){
+  pintarRecordsFichaSesion();
   const ultimo=$('ses-ultimo');ultimo.textContent='';
   const recientes=sesionesFicha.slice().sort((a,b)=>b.fecha.localeCompare(a.fecha)||b.id-a.id);
   if(recientes.length){const s=recientes[0];ultimo.append(crear('p','ultimo-titulo','Última sesión · '+fechaBonita(s.fecha)),crear('p','ej-notas',s.tipo+' · '+s.subtipo),crear('p','serie-linea',textoSesion(s)));}
@@ -161,7 +162,7 @@ function editarSesion(s){
 async function borrarSesion(s){
   if(sesionOcupada||!confirm('¿Borrar la sesión de '+s.disciplina+' del '+fechaBonita(s.fecha)+'?'))return;
   sesionOcupada=true;
-  try{await BD.borrarSesion(s.id);sesionesFicha=sesionesFicha.filter(x=>x.id!==s.id);if(sesionEditando===s.id)nuevaSesion();pintarHistorialSesiones();mensajeSesion('Sesión borrada.');}
+  try{await BD.borrarSesion(s.id);sesionesFicha=sesionesFicha.filter(x=>x.id!==s.id);if(sesionEditando===s.id)nuevaSesion();pintarHistorialSesiones();mensajeSesion('Sesión borrada.');actualizarRecordsSiVisible();}
   catch(e){mensajeSesion('No se pudo borrar la sesión.',true);}finally{sesionOcupada=false;}
 }
 function cerrarDisciplina(){
@@ -178,7 +179,18 @@ $('formulario-sesion').addEventListener('submit',async ev=>{
   ev.preventDefault();if(!disciplinaAbierta||sesionOcupada)return;
   let s;try{s=leerFormularioSesion();}catch(e){mensajeSesion(e.message,true);return;}
   sesionOcupada=true;$('ses-guardar').disabled=true;
-  try{const id=await BD.guardarSesion(s);s.id=id;sesionesFicha=sesionesFicha.filter(x=>x.id!==id);sesionesFicha.push(s);nuevaSesion();pintarHistorialSesiones();mensajeSesion('Sesión guardada.');}
+  try{
+    // Consultar las marcas anteriores solo en una sesión nueva, no en una corrección.
+    const nueva=sesionEditando===null;
+    const antes=nueva?calcularRecordsDisciplina(sesionesFicha,s.disciplina):null;
+    const id=await BD.guardarSesion(s);s.id=id;
+    sesionesFicha=sesionesFicha.filter(x=>x.id!==id);sesionesFicha.push(s);
+    const avisos=antes?avisosRecordsSesion(antes,calcularRecordsDisciplina(sesionesFicha,s.disciplina),s.disciplina,id):'';
+    nuevaSesion();pintarHistorialSesiones();
+    if(avisos)$('ses-records-panel').open=true;
+    mensajeSesion('Sesión guardada.'+(avisos?'\n'+avisos:''),false,!!avisos);
+    actualizarRecordsSiVisible();
+  }
   catch(e){mensajeSesion('No se pudo guardar la sesión.',true);}
   finally{sesionOcupada=false;$('ses-guardar').disabled=false;}
 });

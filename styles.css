@@ -214,3 +214,17 @@ button:focus-visible,summary:focus-visible{outline:2px solid #f2f2f3;outline-off
 .plan-stat-sub .plan-stat-nombre{font-weight:400;color:#d5d5d9;font-size:.83rem}
 .plan-stat-pendiente .plan-stat-nombre{color:#b1b1b8}
 @media(max-width:390px){#estadisticas-plan{padding:10px}.plan-stat-linea{font-size:.82rem;gap:4px}.plan-stat-numero{font-size:.77rem}.plan-stat-resumen{font-size:.87rem}.plan-stat-sub{margin-left:5px;padding-left:6px}}
+
+/* v1.25 — récords por disciplina */
+#rec-filtros-ej[hidden],#rec-filtros-res[hidden]{display:none}
+.rec-ambito-label{display:block;color:var(--gris);font-size:.9rem;margin-bottom:12px}
+.rec-ambito-label select{margin-top:5px}
+.record-sesion-lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.record-sesion-fila{background:#101012;border:1px solid var(--borde);border-radius:8px;padding:10px;overflow-wrap:anywhere}
+.record-sesion-fila p{margin:0 0 4px;line-height:1.35}
+.record-sesion-nombre{font-size:.85rem;color:#d6d6d9}
+.record-sesion-valor{font-size:1.08rem;font-weight:700;color:#fb923c;font-variant-numeric:tabular-nums}
+.record-sesion-fecha{font-size:.78rem}
+.ses-records-panel summary{cursor:pointer;color:#fb923c;padding:4px 0}
+#ses-mensaje.record{white-space:pre-line;border-left-color:#fb923c}
+@media(max-width:350px){.record-sesion-lista{grid-template-columns:1fr}}

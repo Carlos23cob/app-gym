@@ -1,5 +1,5 @@
-// NEMEA v1.24 — Estadísticas de planificación
-window.NEMEA_BUILD='1.24';
+// NEMEA v1.25 — Récords de ejercicios y disciplinas
+window.NEMEA_BUILD='1.25';
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
@@ -148,6 +148,7 @@ async function cargar(propagarError = false) {
   }
   pintarLista();
   pintarPlanes();
+  if(typeof actualizarRecordsSiVisible==='function')actualizarRecordsSiVisible();
 }
 
 // ---------- Ejercicios ----------
@@ -904,7 +905,7 @@ function pintarEstadisticasEn(zona, ej, est) {
   if (!grupos.includes(est.grupo)) est.grupo = (grupos.length > 1 && grupos[0] === 'Calentamiento') ? grupos[1] : grupos[0];
 
   const selG = document.createElement('select');
-  grupos.forEach(g => selG.add(new Option(g, g)));
+  grupos.forEach(g => selG.add(new Option(nombreGrupoSerie(g), g)));
   selG.value = est.grupo;
   selG.onchange = () => { est.grupo = selG.value; repintar(); };
   const selR = document.createElement('select');
@@ -917,19 +918,20 @@ function pintarEstadisticasEn(zona, ej, est) {
 
   const desde = desdeRango(est.rango);
   const regs = todos.filter(r => grupoSerie(r.tipo,r) === est.grupo && (!desde || r.fecha >= desde));
-  if (!regs.length) {
-    zona.appendChild(crear('p','suave','No hay series de este tipo en ese periodo.'));return;
+  if (!regs.length) zona.appendChild(crear('p','suave','No hay series de este tipo en ese periodo.'));
+  else {
+    const unidades=unidadesStats(regs);
+    zona.appendChild(crear('p','ej-notas','Máximos diarios de peso y de cada unidad registrada.'));
+    unidades.forEach(u=>zona.appendChild(dibujarGraficaEjercicio(puntosStats(regs,u),u,ACENTOS_CAPACIDAD[clasificacionDe(ej).bloque])));
   }
-  const unidades=unidadesStats(regs);
-  zona.appendChild(crear('p','ej-notas','Máximos diarios de peso y de cada unidad registrada.'));
-  unidades.forEach(u=>zona.appendChild(dibujarGraficaEjercicio(puntosStats(regs,u),u,ACENTOS_CAPACIDAD[clasificacionDe(ej).bloque])));
   // Mejores marcas = RÉCORDS (mismo cálculo que la pestaña Récords; usa todo el historial del ejercicio)
   const marcas = crear('div', 'tarjeta-interna');
-  marcas.appendChild(crear('p', 'ultimo-titulo', 'Mejores marcas - RECORDS (' + est.grupo + ')'));
+  marcas.appendChild(crear('p', 'ultimo-titulo', 'Récords (' + nombreGrupoSerie(est.grupo) + ') · Todo el historial'));
   const lineasRec = (typeof lineasRecordsGrupo === 'function') ? lineasRecordsGrupo(todos, est.grupo) : [];
   if (lineasRec.length) lineasRec.forEach(l => marcas.appendChild(crear('p', 'serie-linea', l)));
   else marcas.appendChild(crear('p', 'suave', 'Este tipo de serie no cuenta para récords, o todavía no tiene series con peso.'));
   zona.appendChild(marcas);
+  if(!regs.length)return;
 
   const tabla = crear('div', 'tarjeta-interna');
   tabla.appendChild(crear('p', 'ultimo-titulo', 'Valores por día'));
@@ -1066,6 +1068,7 @@ $('formulario-registro').addEventListener('submit', async ev => {
   }
   pintarUltimoRegistro();
   pintarHistorial();
+  actualizarRecordsSiVisible();
   limpiarMediciones();
   ajustarCamposRegistro(contextoRegistro);
   $('r-serie').value = siguienteSerie();
@@ -1099,6 +1102,7 @@ async function borrarRegistro(r) {
   if(editandoRegistroId===r.id){editandoRegistroId=null;limpiarMediciones();ajustarCamposRegistro(contextoRegistro);$('btn-guardar-registro').textContent='Guardar serie';$('mensaje-registro').textContent='Serie borrada.';$('r-serie').value=siguienteSerie();precargarUltima();$('formulario-registro').hidden=!contextoRegistro.bloque;}
   pintarUltimoRegistro();
   pintarHistorial();
+  actualizarRecordsSiVisible();
 }
 
 // ---------- Motor de PDF propio ----------
@@ -1562,6 +1566,7 @@ function crearPdfEjercicio(ej) {
   const todos = registrosDeEjercicio(ej.id);
 
   function graficaPdf(x, top, w, h, puntos, unidad) {
+    const acento=ACENTOS_CAPACIDAD[clasificacionDe(ej).bloque]||COL.acento;
     const ml = 36, mr = 36, mt = 20, mb = 22;
     const px = x + ml, pw = w - ml - mr, py = top + mt, ph = h - mt - mb;
     const escala = vals => {
@@ -1575,7 +1580,7 @@ function crearPdfEjercicio(ej) {
     const eVal = escala(puntos.filter(p => p.valor !== null).map(p => p.valor));
     const xDe = i => puntos.length === 1 ? px + pw / 2 : px + pw * i / (puntos.length - 1);
     const yDe = (v, e) => py + ph - ph * (v - e.min) / (e.max - e.min);
-    texto('● Peso (kg)', px, top + 9, 8.5, false, COL.acento);
+    texto('● Peso (kg)', px, top + 9, 8.5, false, acento);
     const lv = '● ' + nombreUnidad(unidad);
     texto(lv, px + pw - pdfAncho(pdfCodifica(lv), false, 8.5), top + 9, 8.5, false, COL.azul);
     for (let i = 0; i <= 4; i++) {
@@ -1583,7 +1588,7 @@ function crearPdfEjercicio(ej) {
       linea(px, yy, px + pw, yy, COL.borde, 0.6);
       if (ePeso) {
         const t = pdfCodifica(numBonito(ePeso.max - (ePeso.max - ePeso.min) * i / 4));
-        texto(t, px - 4 - pdfAncho(t, false, 8), yy + 3, 8, false, COL.acento);
+        texto(t, px - 4 - pdfAncho(t, false, 8), yy + 3, 8, false, acento);
       }
       if (eVal) texto(pdfCodifica(numBonito(eVal.max - (eVal.max - eVal.min) * i / 4)), px + pw + 4, yy + 3, 8, false, COL.azul);
     }
@@ -1594,7 +1599,7 @@ function crearPdfEjercicio(ej) {
       if (pts.length > 1) lineaPoli(pts, color, 1.8);
       pts.forEach(q => circulo(q[0], q[1], 2.8, color));
     };
-    serie('peso', ePeso, COL.acento);
+    serie('peso', ePeso, acento);
     serie('valor', eVal, COL.azul);
     const f0 = fechaBonita(puntos[0].fecha);
     if (puntos.length === 1) texto(f0, xDe(0) - pdfAncho(f0, false, 8) / 2, py + ph + 14, 8, false, COL.gris);
@@ -1635,12 +1640,12 @@ function crearPdfEjercicio(ej) {
     if(!puntos.length)return;
     // Mejores marcas = RÉCORDS (mismo cálculo que la pestaña Récords)
     const lineasRec = lineasRecordsGrupo(todos, g);
-    const marcas = lineasRec.length ? ['Mejores marcas - RECORDS'].concat(lineasRec) : [];
+    const marcas = lineasRec.length ? ['Récords · Todo el historial'].concat(lineasRec) : [];
     const hGraf = 190;
     const H = 12 + 16 + 12 + hGraf + 6 + marcas.length * 14 + 10;
     asegura(H + 10);
     caja(M, y, CW, H, COL.tarjeta, COL.borde, 10);
-    texto(g+' · '+nombreUnidad(unidad), M + 14, y + 25, 13, true, COL.texto);
+    texto(nombreGrupoSerie(g)+' · '+nombreUnidad(unidad), M + 14, y + 25, 13, true, COL.texto);
     texto('Máximos diarios de peso y '+nombreUnidad(unidad).toLowerCase()+'.', M + 14, y + 38, 8.5, false, COL.gris);
     graficaPdf(M + 12, y + 44, CW - 24, hGraf, puntos, unidad);
     marcas.forEach((m, i) => texto(m, M + 14, y + 44 + hGraf + 14 + i * 14, 10, false, COL.texto));

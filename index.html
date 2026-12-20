@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.webp">
 <link rel="apple-touch-icon" href="icon-192.webp">
-<link rel="stylesheet" href="styles.css?v=124">
+<link rel="stylesheet" href="styles.css?v=125">
 </head>
 <body>
 <header class="cabecera">
@@ -87,16 +87,20 @@
 
   <section id="vista-records" class="vista">
     <h2>Récords</h2>
-    <p class="suave">Peso máximo y mejor serie (peso × repeticiones) de cada ejercicio, separados por tipo de serie. Calentamiento y aproximación no cuentan.</p>
-    <div class="filtros">
+    <label class="rec-ambito-label">Consultar récords
+      <select id="rec-ambito"><option value="ejercicios">Ejercicios · series</option><option value="resistencia">Resistencia · sesiones</option></select>
+    </label>
+    <p class="suave" id="rec-descripcion">Peso máximo y mejor serie (peso × repeticiones) de cada ejercicio.</p>
+    <div class="filtros" id="rec-filtros-ej">
       <select id="rec-tipo" aria-label="Tipo de serie"></select>
       <select id="rec-grupo" aria-label="Grupo muscular o zona"></select>
     </div>
+    <div class="filtros" id="rec-filtros-res" hidden><select id="rec-disciplina" aria-label="Disciplina"></select></div>
     <div id="lista-records"></div>
   </section>
 
   <p class="version" id="estado-red"></p>
-  <p class="version" id="version-nemea">NEMEA v1.24 · Estadísticas del plan</p>
+  <p class="version" id="version-nemea">NEMEA v1.25 · Récords</p>
   <p id="aviso-version" class="mensaje error" hidden></p>
 </main>
 
@@ -267,6 +271,11 @@
     <h3 id="ses-titulo">Resistencia</h3>
     <p id="ses-contexto" class="suave"></p>
     <div id="ses-ultimo" class="tarjeta-interna"></div>
+    <details class="tarjeta-interna ses-records-panel" id="ses-records-panel">
+      <summary class="ultimo-titulo">Récords de la disciplina</summary>
+      <p class="suave">Todo el historial, independiente de los filtros de sesiones.</p>
+      <div id="ses-records" class="record-sesion-lista"></div>
+    </details>
     <h4 id="ses-form-titulo">Nueva sesión</h4>
     <form id="formulario-sesion">
       <label>Fecha<input id="ses-fecha" type="date" required></label>
@@ -392,24 +401,24 @@
 
 <div id="zona-impresion"></div>
 
-<script src="modelo.js?v=124"></script>
-<script src="db.js?v=124"></script>
-<script src="app-v124.js?v=124"></script>
-<script src="resistencia.js?v=124"></script>
-<script src="documentos.js?v=124"></script>
-<script src="datos.js?v=124"></script>
-<script src="temporizador.js?v=124"></script>
-<script src="navegacion.js?v=124"></script>
-<script src="records.js?v=124"></script>
-<script src="recordatorio.js?v=124"></script>
+<script src="modelo.js?v=125"></script>
+<script src="db.js?v=125"></script>
+<script src="app-v125.js?v=125"></script>
+<script src="resistencia.js?v=125"></script>
+<script src="documentos.js?v=125"></script>
+<script src="datos.js?v=125"></script>
+<script src="temporizador.js?v=125"></script>
+<script src="navegacion.js?v=125"></script>
+<script src="records.js?v=125"></script>
+<script src="recordatorio.js?v=125"></script>
 <script>
   // No dar por actualizada una página si el código cargado no corresponde a esta entrega.
   (function(){
     const esperadas=['Fuerza','Resistencia','Coordinación y agilidad','Flexibilidad y movilidad','Velocidad y potencia'];
     const filtro=document.getElementById('filtro-familia');
     const valores=Array.from(filtro.options,o=>o.value);
-    const correctos=window.NEMEA_BUILD==='1.24' && esperadas.every(v=>valores.includes(v) && Array.from(document.getElementById("p-tipo").options,o=>o.value).includes(v)) &&
-      typeof BD!=='undefined' && typeof BD.migrarCatalogo==='function' && typeof contextoDeRegistro==='function' && !!document.getElementById('r-metros') && typeof abrirDisciplina==='function' && typeof BD.todasSesiones==='function' && typeof BD.cambiarDocumentos==='function' && typeof pintarAdjuntos==='function' && typeof abrirAcceso==='function' && document.querySelectorAll('.pestana').length===5;
+    const correctos=window.NEMEA_BUILD==='1.25' && esperadas.every(v=>valores.includes(v) && Array.from(document.getElementById("p-tipo").options,o=>o.value).includes(v)) &&
+      typeof BD!=='undefined' && typeof BD.migrarCatalogo==='function' && typeof contextoDeRegistro==='function' && !!document.getElementById('r-metros') && typeof abrirDisciplina==='function' && typeof BD.todasSesiones==='function' && typeof BD.cambiarDocumentos==='function' && typeof pintarAdjuntos==='function' && typeof calcularRecordsDisciplina==='function' && typeof abrirAcceso==='function' && document.querySelectorAll('.pestana').length===5;
     if(!correctos){
       document.getElementById('version-nemea').textContent='Actualización incompleta';
       const aviso=document.getElementById('aviso-version');
