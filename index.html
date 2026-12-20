@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.webp">
 <link rel="apple-touch-icon" href="icon-192.webp">
-<link rel="stylesheet" href="styles.css?v=121">
+<link rel="stylesheet" href="styles.css?v=122">
 </head>
 <body>
 <header class="cabecera">
@@ -26,6 +26,7 @@
 <main class="contenido">
   <section id="vista-entrenamientos" class="vista activa">
     <h2>Entrenamientos</h2>
+    <button id="btn-documentos" class="boton ancho">Documentos PDF</button>
     <button id="btn-nuevo-plan" class="boton principal">+ Nuevo entrenamiento</button>
     <div id="lista-planes"></div>
   </section>
@@ -71,7 +72,7 @@
   </section>
 
   <p class="version" id="estado-red"></p>
-  <p class="version" id="version-nemea">NEMEA v1.21 · Sesiones de resistencia</p>
+  <p class="version" id="version-nemea">NEMEA v1.22 · Documentos PDF</p>
   <p id="aviso-version" class="mensaje error" hidden></p>
 </main>
 
@@ -147,6 +148,7 @@
   <div class="formulario">
     <h3 id="titulo-plan">Entrenamiento</h3>
     <p id="info-plan" class="suave"></p>
+    <div id="pdf-plan-adjuntos" class="pdf-adjuntos"></div>
     <div id="contenido-plan"></div>
     <div id="estadisticas-plan" class="tarjeta-interna"></div>
     <div class="fila-botones">
@@ -311,11 +313,24 @@
   </div>
 </div>
 
+<!-- Documentos PDF locales: biblioteca y selector de asociación -->
+<div id="modal-documentos" class="modal oculto">
+  <div class="formulario">
+    <h3 id="docs-titulo">Documentos PDF</h3>
+    <p id="docs-contexto" class="suave"></p>
+    <button id="docs-subir" class="boton principal ancho">Añadir PDF del dispositivo</button>
+    <input id="docs-archivo" type="file" accept=".pdf,application/pdf" hidden>
+    <p id="docs-mensaje" class="mensaje" role="status"></p>
+    <div id="docs-lista"></div>
+    <button id="docs-cerrar" class="boton ancho">Cerrar</button>
+  </div>
+</div>
+
 <!-- Ventana de datos -->
 <div id="modal-datos" class="modal oculto">
   <div class="formulario">
     <h3>Datos y copias</h3>
-    <p class="suave">Copia de seguridad completa: ejercicios, series, sesiones y entrenamientos</p>
+    <p class="suave">Copia de seguridad completa: ejercicios, series, sesiones, entrenamientos y PDF adjuntos</p>
     <button id="btn-exp-json" class="boton principal ancho">Exportar copia JSON</button>
     <button id="btn-imp-json" class="boton ancho">Importar copia JSON</button>
     <p class="suave">Ejercicios para Excel o Google Sheets</p>
@@ -335,22 +350,23 @@
 
 <div id="zona-impresion"></div>
 
-<script src="modelo.js?v=121"></script>
-<script src="db.js?v=121"></script>
-<script src="app-v121.js?v=121"></script>
-<script src="resistencia.js?v=121"></script>
-<script src="datos.js?v=121"></script>
-<script src="temporizador.js?v=121"></script>
-<script src="records.js?v=121"></script>
-<script src="recordatorio.js?v=121"></script>
+<script src="modelo.js?v=122"></script>
+<script src="db.js?v=122"></script>
+<script src="app-v122.js?v=122"></script>
+<script src="resistencia.js?v=122"></script>
+<script src="documentos.js?v=122"></script>
+<script src="datos.js?v=122"></script>
+<script src="temporizador.js?v=122"></script>
+<script src="records.js?v=122"></script>
+<script src="recordatorio.js?v=122"></script>
 <script>
   // No dar por actualizada una página si el código cargado no corresponde a esta entrega.
   (function(){
     const esperadas=['Fuerza','Resistencia','Coordinación y agilidad','Flexibilidad y movilidad','Velocidad y potencia'];
     const filtro=document.getElementById('filtro-familia');
     const valores=Array.from(filtro.options,o=>o.value);
-    const correctos=window.NEMEA_BUILD==='1.21' && esperadas.every(v=>valores.includes(v) && Array.from(document.getElementById("p-tipo").options,o=>o.value).includes(v)) &&
-      typeof BD!=='undefined' && typeof BD.migrarCatalogo==='function' && typeof contextoDeRegistro==='function' && !!document.getElementById('r-metros') && typeof abrirDisciplina==='function' && typeof BD.todasSesiones==='function';
+    const correctos=window.NEMEA_BUILD==='1.22' && esperadas.every(v=>valores.includes(v) && Array.from(document.getElementById("p-tipo").options,o=>o.value).includes(v)) &&
+      typeof BD!=='undefined' && typeof BD.migrarCatalogo==='function' && typeof contextoDeRegistro==='function' && !!document.getElementById('r-metros') && typeof abrirDisciplina==='function' && typeof BD.todasSesiones==='function' && typeof BD.cambiarDocumentos==='function' && typeof pintarAdjuntos==='function';
     if(!correctos){
       document.getElementById('version-nemea').textContent='Actualización incompleta';
       const aviso=document.getElementById('aviso-version');

@@ -133,3 +133,13 @@ textarea.nota-plan{min-height:60px;margin-bottom:10px;font-size:.95rem}
 @media(max-width:375px){.zonas-sesion{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #modal-resistencia [hidden]{display:none!important}
 #ses-historial .serie-linea{overflow-wrap:anywhere;white-space:pre-wrap}
+
+/* Biblioteca PDF local; controles compactos si no hay adjuntos. */
+#modal-documentos{z-index:40}
+.pdf-adjuntos{margin:8px 0 12px}
+.pdf-adjuntos .pdf-fila{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--borde)}
+.pdf-nombre{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere;white-space:normal;color:var(--texto);background:none;border:0;text-decoration:underline;cursor:pointer;font:inherit;min-height:44px}
+.pdf-adjuntos .boton{padding:0 10px;min-height:44px;font-size:.88rem}
+#docs-lista .acciones{flex-wrap:wrap}
+#docs-lista .ej-nombre{overflow-wrap:anywhere}
+.boton.pdf-nombre{border:0;background:transparent;padding:4px;text-align:left;overflow-wrap:anywhere;white-space:normal;text-decoration:underline}

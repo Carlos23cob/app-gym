@@ -1,5 +1,5 @@
-// NEMEA v1.21 — Sesiones de resistencia
-window.NEMEA_BUILD='1.21';
+// NEMEA v1.22 — Documentos PDF adjuntos
+window.NEMEA_BUILD='1.22';
 const FAMILIAS = ['Muscular', 'Movilidad', 'Flexibilidad'];
 const TIPOS_PLAN = ['Muscular', 'Movilidad', 'Flexibilidad'];
 // Categorías para el radar (se eligen por ejercicio dentro de cada día, solo en ejercicios musculares)
@@ -138,6 +138,7 @@ async function cargar(propagarError = false) {
     ejercicios = await BD.todos();
     registros = await BD.todosRegistros();
     planes = await BD.todosPlanes();
+    await cargarDocumentos();
 
   } catch (err) {
     if (propagarError) throw err;
@@ -458,11 +459,13 @@ function abrirPlan(p) {
 function pintarPlan() {
   const p = planAbierto;
   $('titulo-plan').textContent = p.nombre;
+  pintarAdjuntos($('pdf-plan-adjuntos'),p,{planId:p.id});
   $('info-plan').textContent = tipoPlanDe(p) + ' · ' + p.semanas.length + ' semana(s) · ' + totalDias(p) + ' día(s)' + (p.notas ? ' · ' + p.notas : '');
   const zona = $('contenido-plan');
   zona.textContent = '';
   p.semanas.forEach((sem, s) => {
     zona.appendChild(crear('h3', 'titulo-semana', 'Semana ' + (s + 1)));
+    const dupSem=boton('Duplicar semana','',async()=>{if(!confirm('¿Duplicar esta semana con sus días, bloques y enlaces PDF?'))return;planAbierto.semanas.splice(s+1,0,structuredClone(sem));await guardarPlanActual(true);});dupSem.disabled=p.semanas.length>=MAX_SEMANAS;zona.appendChild(dupSem);
 
     const notasSemana = document.createElement('textarea');
     notasSemana.rows = 2;
@@ -490,6 +493,7 @@ function pintarPlan() {
         : 'Sin ejercicios todavía.'));
       const ac = crear('div', 'acciones');
       ac.appendChild(boton('Abrir día', 'principal', () => abrirDia(s, d)));
+      const dupDia=boton('Duplicar día','',async()=>{if(!confirm('¿Duplicar el día y sus enlaces PDF?'))return;planAbierto.semanas[s].dias.splice(d+1,0,structuredClone(dia));await guardarPlanActual(true);});dupDia.disabled=sem.dias.length>=MAX_DIAS;ac.appendChild(dupDia);
       t.appendChild(ac);
       zona.appendChild(t);
     });
@@ -520,7 +524,7 @@ $('btn-duplicar-plan').onclick = async () => {
 
 $('btn-borrar-plan').onclick = async () => {
   if (!planAbierto) return;
-  if (!confirm('¿Borrar el entrenamiento "' + planAbierto.nombre + '" con todas sus semanas y días?\n\nNo se borrarán los ejercicios ni sus registros. Esta acción no se puede deshacer.')) return;
+  if (!confirm('¿Borrar el entrenamiento "' + planAbierto.nombre + '" con todas sus semanas y días?\n\nNo se borrarán los ejercicios, sus registros ni los PDF adjuntos de la biblioteca. Esta acción no se puede deshacer.')) return;
   await BD.borrarPlan(planAbierto.id);
   await cargar();
   $('modal-plan').classList.add('oculto');
@@ -597,8 +601,10 @@ function pintarEjerciciosDia() {
       input.value=b[k];input.onchange=async()=>{b[k]=input.value.trim();titulo();try{await guardarPlanActual(false);}catch(e){alert('No se pudo guardar el cambio.');}};l.appendChild(input);tarjeta.appendChild(l);
     }
     tarjeta.appendChild(accionesOrden(bloques,bi,async()=>{
-      if(confirm('¿Quitar este bloque y sus elementos del plan? No se borrarán ejercicios ni registros.')){bloques.splice(bi,1);await guardarYPintarDia();}
+      if(confirm('¿Quitar este bloque y sus elementos del plan? No se borrarán ejercicios, registros ni archivos PDF.')){bloques.splice(bi,1);await guardarYPintarDia();}
     }));
+    tarjeta.appendChild(boton('Duplicar bloque','',async()=>{if(!confirm('¿Duplicar este bloque con sus enlaces PDF?'))return;bloques.splice(bi+1,0,structuredClone(b));await guardarYPintarDia();}));
+    const adj=crear('div','pdf-adjuntos');pintarAdjuntos(adj,b,{planId:planAbierto.id,s:diaAbierto.s,d:diaAbierto.d,b:bi});tarjeta.appendChild(adj);
     b.apariciones.forEach((a,i)=>{
       const id=a.ejercicioId,ej=ejercicioPorId(id),fila=crear('div','tarjeta-interna');
       fila.appendChild(crear('p','ultimo-titulo',(i+1)+'. '+(ej?ej.nombre:a.disciplina||'Ejercicio borrado')));

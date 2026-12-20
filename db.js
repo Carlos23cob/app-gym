@@ -3,7 +3,7 @@
 const BD = {
   abrir() {
     return new Promise((ok, fallo) => {
-      const p = indexedDB.open('app-gym', 5);
+      const p = indexedDB.open('app-gym', 6);
       p.onupgradeneeded = evento => {
         const bd = p.result;
         if (!bd.objectStoreNames.contains('ejercicios')) {
@@ -13,6 +13,10 @@ const BD = {
           const reg = bd.createObjectStore('registros', { keyPath: 'id', autoIncrement: true });
           reg.createIndex('ejercicioId', 'ejercicioId');
           reg.createIndex('fecha', 'fecha');
+        }
+        if (!bd.objectStoreNames.contains('documentos')) {
+          const docs=bd.createObjectStore('documentos',{keyPath:'id',autoIncrement:true});
+          docs.createIndex('sha256','sha256',{unique:true});
         }
         if (!bd.objectStoreNames.contains('sesiones')) {
           const ses=bd.createObjectStore('sesiones',{keyPath:'id',autoIncrement:true});
@@ -61,12 +65,12 @@ const BD = {
     return new Promise((ok, fallo) => {
       let t;
       try {
-        t = bd.transaction(['ejercicios', 'registros', 'planes', 'sesiones'], 'readonly');
+        t = bd.transaction(['ejercicios', 'registros', 'planes', 'sesiones', 'documentos'], 'readonly');
         t.onabort = () => { bd.close(); fallo(t.error || new Error('Lectura cancelada')); };
-        const peticiones = ['ejercicios', 'registros', 'planes', 'sesiones'].map(n => t.objectStore(n).getAll());
+        const peticiones = ['ejercicios', 'registros', 'planes', 'sesiones', 'documentos'].map(n => t.objectStore(n).getAll());
         t.oncomplete = () => {
           bd.close();
-          ok({ ejercicios: peticiones[0].result, registros: peticiones[1].result, planes: peticiones[2].result, sesiones: peticiones[3].result });
+          ok({ ejercicios: peticiones[0].result, registros: peticiones[1].result, planes: peticiones[2].result, sesiones: peticiones[3].result, documentos: peticiones[4].result });
         };
       } catch (e) { if (t) try { t.abort(); } catch (_) {} bd.close(); fallo(e); }
     });
@@ -111,15 +115,15 @@ const BD = {
   // Restauración atómica: todos los borrados y escrituras pertenecen a UNA transacción.
   // Una petición fallida provoca su aborto automático; no se cancela el evento error.
   async restaurarCopia(copia) {
-    if(!Array.isArray(copia.sesiones)) throw new Error('Falta el almacén de sesiones de la copia preparada.');
+    if(!Array.isArray(copia.sesiones)||!Array.isArray(copia.documentos)) throw new Error('Faltan sesiones o documentos en la copia preparada.');
     const bd = await this.abrir();
     return new Promise((ok, fallo) => {
       let t, error;
       try {
-        t = bd.transaction(['ejercicios', 'registros', 'planes', 'sesiones'], 'readwrite');
+        t = bd.transaction(['ejercicios', 'registros', 'planes', 'sesiones', 'documentos'], 'readwrite');
         t.oncomplete = () => { bd.close(); ok(); };
         t.onabort = () => { bd.close(); fallo(error || t.error || new Error('Restauración cancelada')); };
-        for (const nombre of ['ejercicios', 'registros', 'planes', 'sesiones']) {
+        for (const nombre of ['ejercicios', 'registros', 'planes', 'sesiones', 'documentos']) {
           const almacen = t.objectStore(nombre);
           almacen.clear();
           // add, no put: un ID duplicado no debe sobrescribir silenciosamente otro.
@@ -131,6 +135,59 @@ const BD = {
           try { t.abort(); } catch (_) { bd.close(); fallo(e); }
         } else { bd.close(); fallo(e); }
       }
+    });
+  },
+
+  todosDocumentos() { return this._op('documentos','readonly',s=>s.getAll()); },
+  // Leer ambos almacenes y aplicar una mutación atómica; no se guarda un vínculo huérfano.
+  async cambiarDocumentos(tipo, datos={}) {
+    const bd=await this.abrir();
+    return new Promise((ok,fallo)=>{
+      let t,error,resultado;
+      try{
+        t=bd.transaction(['documentos','planes'],'readwrite');
+        t.oncomplete=()=>{bd.close();ok(resultado);};
+        t.onabort=()=>{bd.close();fallo(error||t.error||new Error('Operación cancelada.'));};
+        const ds=t.objectStore('documentos'),ps=t.objectStore('planes');
+        const rd=ds.getAll(),rp=ps.getAll();let faltan=2;
+        const ejecutar=()=>{
+          if(--faltan)return;
+          try{
+            const docs=rd.result,planes=rp.result;
+            const p=datos.destino?planes.find(p=>p.id===datos.destino.planId):null;
+            const destino=datos.destino?(datos.destino.b===undefined?p:p?.semanas[datos.destino.s]?.dias[datos.destino.d]?.bloques[datos.destino.b]):null;
+            if(datos.destino&&!destino)throw new Error('El plan o bloque ya no existe.');
+            const asociar=id=>{
+              if(destino){destino.pdfIds=[...new Set([...(destino.pdfIds||[]),id])];ps.put(p);}
+              resultado=id;
+            };
+            if(tipo==='subir'){
+              const existente=docs.find(d=>d.sha256===datos.doc.sha256);
+              if(existente) asociar(existente.id);
+              else{const r=ds.add(datos.doc);r.onsuccess=()=>{try{asociar(r.result);}catch(e){error=e;t.abort();}};}
+            }else if(tipo==='asociar'){
+              if(!docs.some(d=>d.id===datos.id))throw new Error('El documento ya no existe.');
+              asociar(datos.id);
+            }else if(tipo==='quitar'){
+              destino.pdfIds=(destino.pdfIds||[]).filter(id=>id!==datos.id);ps.put(p);
+            }else if(tipo==='renombrar'){
+              const doc=docs.find(d=>d.id===datos.id);if(!doc)throw new Error('Documento no encontrado.');
+              doc.nombre=datos.nombre;ds.put(doc);
+            }else if(tipo==='borrar'){
+              const doc=docs.find(d=>d.id===datos.id);if(!doc)throw new Error('Documento no encontrado.');
+              for(const plan of planes){
+                let cambio=false;
+                for(const obj of [plan,...plan.semanas.flatMap(s=>s.dias.flatMap(d=>d.bloques||[]))]){
+                  if(obj.pdfIds?.includes(datos.id)){obj.pdfIds=obj.pdfIds.filter(id=>id!==datos.id);cambio=true;}
+                }
+                if(cambio)ps.put(plan);
+              }
+              ds.delete(datos.id);
+            }else throw new Error('Operación desconocida.');
+          }catch(e){error=e;t.abort();}
+        };
+        rd.onsuccess=rp.onsuccess=ejecutar;
+      }catch(e){error=e;if(t){try{t.abort();}catch(_){bd.close();fallo(e);}}else{bd.close();fallo(e);}}
     });
   },
 
@@ -165,7 +222,21 @@ const BD = {
 
   // Planes: { id, nombre, tipo, notas, semanas: [ { notas, dias: [ { tipo, notas, ejercicios: [ids], categorias: { id: categoría } } ] } ] }
   todosPlanes() { return this._op('planes', 'readonly', s => s.getAll()); },
-  guardarPlan(p) { return this._op('planes', 'readwrite', s => s.put(p)); },
+  async guardarPlan(p) {
+    const bd=await this.abrir();
+    return new Promise((ok,fallo)=>{
+      const t=bd.transaction(['planes','documentos'],'readwrite');let error,id;
+      t.oncomplete=()=>{bd.close();ok(id);};
+      t.onabort=()=>{bd.close();fallo(error||t.error||new Error('Plan no guardado.'));};
+      const r=t.objectStore('documentos').getAllKeys();
+      r.onsuccess=()=>{
+        try{
+          validarEnlacesPdf([p],new Set(r.result));
+          const g=t.objectStore('planes').put(p);g.onsuccess=()=>{id=g.result;};
+        }catch(e){error=e;t.abort();}
+      };
+    });
+  },
   borrarPlan(id) { return this._op('planes', 'readwrite', s => s.delete(id)); },
   reemplazarTodosPlanes(lista) { return this._multi('planes', s => { s.clear(); lista.forEach(p => s.put(p)); }); },
   quitarEjercicioDePlanes(ejercicioId) {

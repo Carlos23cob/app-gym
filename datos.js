@@ -27,12 +27,13 @@ const textoCopia = v => typeof v === 'string';
 function validarCopia(datos) {
   function exigir(condicion, detalle) { if (!condicion) throw new Error(detalle); }
   exigir(objetoCopia(datos) && datos.app === 'APP GYM', 'El archivo no pertenece a NEMEA / APP GYM.');
-  exigir(Number.isInteger(datos.formato) && datos.formato >= 1 && datos.formato <= 11,
+  exigir(Number.isInteger(datos.formato) && datos.formato >= 1 && datos.formato <= 12,
     'Formato de copia desconocido o no compatible con esta versión.');
   const antiguo = datos.formato < 7;
   const avisos = [];
   if(datos.formato<11 && !Object.hasOwn(datos,'sesiones')) {datos.sesiones=[];avisos.push('Esta copia es anterior a las sesiones de resistencia; se restaurará sin sesiones.');}
-  for (const n of ['ejercicios', 'registros', 'planes', 'sesiones']) {
+  if(datos.formato<12&&!Object.hasOwn(datos,'documentos')){datos.documentos=[];avisos.push('Esta copia es anterior a los PDF adjuntos; se restaurará sin documentos.');}
+  for (const n of ['ejercicios', 'registros', 'planes', 'sesiones','documentos']) {
     // Las copias anteriores a los planes pueden no incluirlos. Nunca ignorar datos alternativos.
     if (n === 'planes' && antiguo && !Object.hasOwn(datos, n) && !Object.hasOwn(datos, 'entrenamientos')) {
       datos[n] = []; avisos.push('La copia antigua no contiene planes; se restaurará sin planes.');
@@ -120,19 +121,28 @@ function validarCopia(datos) {
   const migrada=NEMEA_MODELO.migrarPlanes({ ejercicios:datos.ejercicios,registros:datos.registros,planes:datos.planes });
   if(migrada.cambio.length) avisos.push('Se adaptarán '+migrada.cambio.length+' fichas a la clasificación nueva, sin cambiar sus históricos.');
   if(migrada.cambioPlanes.length) avisos.push('Se adaptarán '+migrada.cambioPlanes.length+' planes a bloques, conservando el orden.');
-  return { copia:{...migrada.copia,sesiones:datos.sesiones}, avisos };
+  validarEnlacesPdf(migrada.copia.planes,new Set(datos.documentos.map(d=>d.id)));
+  return { copia:{...migrada.copia,sesiones:datos.sesiones,documentos:datos.documentos}, avisos };
+}
+
+async function validarCopiaCompleta(datos){
+  const r=validarCopia(datos);r.copia.documentos=await validarDocumentosJson(r.copia.documentos);return r;
 }
 
 $('btn-exp-json').onclick = async () => {
+  if(importandoJSON)return;
+  $('btn-exp-json').disabled=true;$('btn-imp-json').disabled=true;
   try {
-    const { ejercicios: ej, registros: reg, planes: pl, sesiones: ses } = await BD.leerCopia();
+    const { ejercicios: ej, registros: reg, planes: pl, sesiones: ses, documentos: docs } = await BD.leerCopia();
+    validarEnlacesPdf(pl,new Set(docs.map(d=>d.id)));
     // Si la migración no pudo completarse, exportar la base heredada con su formato original.
-    const formato=ses.length || (pl.every(p=>p.versionPlan===1)&&ej.every(e=>Object.hasOwn(e,'clasificacionNemea')))?11:ej.every(e=>Object.hasOwn(e,'clasificacionNemea'))?8:7;
-    const copia = { app: 'APP GYM', formato, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl, sesiones: ses };
+    const formato=docs.length || ses.length || (pl.every(p=>p.versionPlan===1)&&ej.every(e=>Object.hasOwn(e,'clasificacionNemea')))?12:ej.every(e=>Object.hasOwn(e,'clasificacionNemea'))?8:7;
+    const copia = { app: 'APP GYM', formato, fecha: new Date().toISOString(), ejercicios: ej, registros: reg, planes: pl, sesiones: ses, documentos: await datosDocumentosJson(docs) };
     descargar('nemea-copia-' + fechaHoy() + '.json', JSON.stringify(copia, null, 2), 'application/json');
     if (typeof window.copiaExportada === 'function') window.copiaExportada();
-    mensaje('Copia exportada: ' + ej.length + ' ejercicios, ' + reg.length + ' series, ' + ses.length + ' sesiones y ' + pl.length + ' entrenamientos.\nBusca el archivo en Descargas.');
-  } catch (e) { mensaje('No se pudo exportar la copia. Comprueba el almacenamiento y vuelve a intentarlo.', true); }
+    mensaje('Copia exportada: ' + ej.length + ' ejercicios, ' + reg.length + ' series, ' + ses.length + ' sesiones, ' + pl.length + ' entrenamientos y ' + docs.length + ' PDF.\nBusca el archivo en Descargas.');
+  } catch (e) { mensaje('No se pudo exportar la copia. '+(e?.message||'Comprueba el almacenamiento y vuelve a intentarlo.'), true); }
+  finally{$('btn-exp-json').disabled=false;$('btn-imp-json').disabled=false;}
 };
 
 let importandoJSON = false;
@@ -149,8 +159,8 @@ $('archivo-json').onchange = async ev => {
     let datos;
     try { datos = JSON.parse((await archivo.text()).replace(/^\ufeff/, '')); }
     catch (_) { throw new Error('No se puede leer el archivo JSON.'); }
-    const { copia, avisos } = validarCopia(datos);
-    const resumen = c => c.ejercicios.length + ' ejercicios, ' + c.registros.length + ' series, ' + c.sesiones.length + ' sesiones y ' + c.planes.length + ' entrenamientos';
+    const { copia, avisos } = await validarCopiaCompleta(datos);
+    const resumen = c => c.ejercicios.length + ' ejercicios, ' + c.registros.length + ' series, ' + c.sesiones.length + ' sesiones y ' + c.planes.length + ' entrenamientos y ' + c.documentos.length + ' PDF';
     const actual = await BD.leerCopia();
     const ok = confirm('ATENCIÓN: esta copia REEMPLAZARÁ todos los datos deportivos de este dispositivo. No los combina.\n\nActuales: ' +
       resumen(actual) + '.\nSe restaurarán: ' + resumen(copia) + '.\n\n' +
@@ -160,9 +170,9 @@ $('archivo-json').onchange = async ev => {
     await BD.restaurarCopia(copia);
     restaurada = true;
     // Cerrar fichas antiguas para impedir guardar datos de antes de la restauración.
-    ['modal', 'modal-plan-form', 'modal-plan', 'modal-dia', 'modal-ejercicio', 'modal-resistencia'].forEach(id => $(id).classList.add('oculto'));
+    ['modal', 'modal-plan-form', 'modal-plan', 'modal-dia', 'modal-ejercicio', 'modal-resistencia', 'modal-documentos'].forEach(id => $(id).classList.add('oculto'));
     editandoId = ejercicioAbierto = editandoRegistroId = planAbierto = planEditando = diaAbierto = null;
-    ejercicioDesdeDia = false; contextoRegistro=null; cerrarDisciplina();
+    ejercicioDesdeDia = false; contextoRegistro=null; cerrarDisciplina(); destinoDocumentos=null;
     diasForm = [];
     await cargar(true);
     const activa = document.querySelector('.pestana.activa');
